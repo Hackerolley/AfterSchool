@@ -662,6 +662,26 @@ test("progress report PDF generation returns a downloadable PDF document", async
   });
   assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
   assert.ok(pdf.length > 500);
+  assert.equal((pdf.toString("latin1").match(/\/Type \/Page\b/g) || []).length, 1);
+});
+
+test("long monthly report feedback continues onto another PDF page", async () => {
+  const pdf = await createProgressReportPdf({
+    studentName: "Ada Student",
+    className: "Year 5 Maths",
+    monthLabel: "March 2026",
+    generatedAt: "March 31, 2026",
+    attendance: { present: 8, late: 1, absent: 1, excused: 0 },
+    assignments: { total: 4, submitted: 3, reviewed: 2, averageScore: 86 },
+    progress: {
+      rating: 4,
+      grade: 88,
+      currentTopic: "Fractions",
+      nextTopic: "Decimals",
+      feedback: "Keep practising the weekly exercises. ".repeat(100),
+    },
+  });
+  assert.ok((pdf.toString("latin1").match(/\/Type \/Page\b/g) || []).length >= 2);
 });
 
 test("unsafe requests require a session CSRF token", async () => {

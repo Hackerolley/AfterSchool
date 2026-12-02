@@ -8,6 +8,7 @@ import { SchoolClass } from "./class.model.js";
 import { ClassResource } from "./class-resource.model.js";
 import { StudentAttendance } from "./student-attendance.model.js";
 import { StudentProgress } from "./student-progress.model.js";
+import { StudentProfile } from "../students/student-profile.model.js";
 import { getVisibleClass } from "./class.controller.js";
 import { createProgressReportPdf } from "./progress-report.pdf.js";
 import { HttpError } from "../../utils/http-error.js";
@@ -340,7 +341,7 @@ export async function downloadProgressReport(req, res) {
   if (req.membership.role === "student" && req.membership._id.toString() !== studentId) {
     throw new HttpError(403, "You do not have permission");
   }
-  const [enrollment, membership] = await Promise.all([
+  const [enrollment, membership, studentProfile] = await Promise.all([
     Enrollment.exists({
       organization: req.organization._id,
       class: schoolClass._id,
@@ -351,7 +352,11 @@ export async function downloadProgressReport(req, res) {
       _id: studentId,
       organization: req.organization._id,
       role: "student",
-    }).populate("user", "firstName lastName"),
+    }).populate("user", "firstName lastName avatarUrl"),
+    StudentProfile.findOne({
+      organization: req.organization._id,
+      membership: studentId,
+    }).select("studentNumber gender").lean(),
   ]);
   if (!enrollment || !membership) throw new HttpError(404, "Active student enrollment not found");
 
@@ -368,6 +373,19 @@ export async function downloadProgressReport(req, res) {
   const studentName = [membership.user.firstName, membership.user.lastName].filter(Boolean).join(" ");
   const pdf = await createProgressReportPdf({
     studentName,
+    student: {
+      studentNumber: studentProfile?.studentNumber || "",
+      gender: studentProfile?.gender || "",
+      avatarUrl: membership.user.avatarUrl || "",
+    },
+    school: {
+      name: req.organization.name,
+      logoUrl: req.organization.logoUrl || "",
+    },
+    teacherName: [
+      schoolClass.teacher?.user?.firstName,
+      schoolClass.teacher?.user?.lastName,
+    ].filter(Boolean).join(" "),
     className: schoolClass.name,
     courseName: schoolClass.course?.name,
     monthLabel: period.monthLabel,
