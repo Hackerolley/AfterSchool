@@ -497,6 +497,11 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
   const role = auth.role;
   const orgId = auth.school.id;
   const person = auth.user;
+  const overviewStats = role === "admin"
+    ? [{ label: "Students", value: data.students.length }, { label: "Teachers", value: data.teachers.length }]
+    : role === "teacher"
+      ? [{ label: "My students", value: data.students.length }, { label: "Classes", value: data.classes.length }]
+      : [{ label: "My classes", value: data.classes.length }, { label: "Assignments", value: data.assignments.length }];
   const availableNavigation = navigation
     .filter((item) => (!item.adminOnly || role === "admin" || (item.id === "people" && role === "teacher"))
       && (!item.roleOnly || item.roleOnly.includes(role)))
@@ -805,8 +810,13 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
 
         <div className="dashboard-content">
           {activePage === "overview" && <div className="welcome-row welcome-row-overview">
-            <div className="welcome-copy"><p className="eyebrow">{dayLabel.toUpperCase()}</p><h1>{greeting}, {person.firstName}<span className="wave">✳</span></h1><p className="muted welcome-subtitle">{role === "admin" ? "Here's what's happening across your school." : role === "teacher" ? "Your classes and learners, all in one place." : "Your learning journey, all in one place."}</p></div>
-            <div className="welcome-highlight"><span className="welcome-highlight-icon"><Sparkles size={19} /></span><span><strong>Learn. Grow. Succeed.</strong><small>Everything you need, in one place.</small></span></div>
+            <div className="welcome-identity">
+              <span className="welcome-avatar">{initials(person)}</span>
+              <div className="welcome-copy"><p className="eyebrow">{dayLabel.toUpperCase()}</p><h1>{greeting}, {person.firstName}<span className="wave">✳</span></h1><p className="muted welcome-subtitle">{role === "admin" ? "Here's what's happening across your school." : role === "teacher" ? "Your classes and learners, all in one place." : "Your learning journey, all in one place."}</p></div>
+            </div>
+            <div className="welcome-dashboard-stats">
+              {overviewStats.map(({ label, value }) => <div className="welcome-dashboard-stat" key={label}><strong>{loading ? "—" : value}</strong><small>{label}</small></div>)}
+            </div>
           </div>}
 
           {error && <div className="error-banner" role="alert"><span>{error}</span><button className="button button-small" onClick={refresh}>Try again</button></div>}
@@ -867,9 +877,9 @@ function Overview({ role, data, loading, onNavigate, onEnroll, onOpenClass }) {
       <div className={`metric-grid ${cards.length === 3 ? "metric-three" : ""}`}>
         {cards.map(({ label, value, icon: Icon, tone, trend, page }, index) => (
           <button className="metric-card" key={label} onClick={() => onNavigate(page)} style={{ animationDelay: `${index * 70}ms` }}>
-            <div className="metric-top"><span>{label}</span><span className={`metric-icon ${tone}`}><Icon size={18} /></span></div>
+            <div className="metric-top"><span className={`metric-icon ${tone}`}><Icon size={18} /></span><span className="metric-trend">{trend}</span></div>
             <div className="metric-value">{loading ? <span className="skeleton-number" /> : value}</div>
-            <div className="metric-foot"><span>{trend}</span><span className="metric-arrow"><ArrowUpRight size={15} /></span></div>
+            <div className="metric-foot"><span>{label}</span><span className="metric-arrow"><ArrowUpRight size={15} /></span></div>
           </button>
         ))}
       </div>
@@ -914,10 +924,12 @@ const weekDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 
 function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigure, onReview, onRecordAttendance }) {
   const [now, setNow] = useState(() => new Date());
+  const [selectedDay, setSelectedDay] = useState(() => weekdayForDate(dateTimeInZone(new Date(), timeZone).date));
   const entries = classes.flatMap((schoolClass) => (schoolClass.timetable || []).map((slot) => ({
     ...slot,
     schoolClass,
   }))).sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime));
+  const dayEntries = entries.filter((entry) => entry.dayOfWeek === selectedDay);
   const pendingClasses = classes.filter((schoolClass) => schoolClass.timetableRequestedAt);
   const attendanceByOccurrence = new Map(attendance.map((record) => [
     `${record.class?._id || record.class}:${record.sessionDate}:${record.startTime}`,
@@ -965,6 +977,29 @@ function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigu
             : `${pendingClasses.length} timetable changes are waiting for admin approval.`}
         </div>
       )}
+      {role === "teacher" && entries.length > 0 && (
+        <section className="timetable-day-view" aria-label="Choose timetable day">
+          <div className="timetable-day-selector">
+            {weekDays.map((day, index) => {
+              const classCount = entries.filter((entry) => entry.dayOfWeek === index).length;
+              return (
+                <button
+                  className={`timetable-day-option ${selectedDay === index ? "is-selected" : ""}`}
+                  type="button"
+                  key={day}
+                  aria-pressed={selectedDay === index}
+                  onClick={() => setSelectedDay(index)}
+                >
+                  <span>{day}</span><small>{classCount} {classCount === 1 ? "class" : "classes"}</small>
+                </button>
+              );
+            })}
+          </div>
+          <p className="timetable-day-summary">
+            {weekDays[selectedDay]} · {dayEntries.length} {dayEntries.length === 1 ? "class" : "classes"} scheduled
+          </p>
+        </section>
+      )}
       {loading ? <LoadingCards /> : entries.length === 0 ? (
         <EmptyState
           icon={CalendarDays}
@@ -972,17 +1007,27 @@ function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigu
           text={role === "admin" ? "Set a weekly day, time, and Google Meet or Zoom link for a class to publish it here." : "Your teacher or school admin will add your class times here."}
           action={role === "admin" ? <button className="button button-primary button-small" onClick={onConfigure}><Plus size={15} />Set up timetable</button> : null}
         />
+      ) : role === "teacher" && dayEntries.length === 0 ? (
+        <div className="timetable-day-empty">No classes are scheduled for {weekDays[selectedDay]}.</div>
       ) : (
         <div className="timetable-table-wrap">
-          <table className="timetable-table">
+          <table className={`timetable-table ${role === "teacher" ? "timetable-teacher-table" : ""}`}>
             <thead>
-              <tr><th scope="col">Date</th><th scope="col">Class time</th><th scope="col">Class</th><th scope="col">Attendance</th><th scope="col">Meeting</th><th scope="col">Actions</th></tr>
+              <tr>
+                {role !== "teacher" && <th scope="col">Date</th>}
+                <th scope="col">{role === "teacher" ? "Time" : "Class time"}</th>
+                <th scope="col">Class</th>
+                <th scope="col">Attendance</th>
+                <th scope="col">Meeting</th>
+                <th scope="col">Actions</th>
+              </tr>
             </thead>
             <tbody>
-              {entries.map(({ schoolClass, dayOfWeek, startTime, endTime, googleMeetLink, zoomLink }, index) => (
+              {(role === "teacher" ? dayEntries : entries).map(({ schoolClass, dayOfWeek, startTime, endTime, googleMeetLink, zoomLink }, index) => (
                 <TimetableSessionRow
                   key={`${schoolClass._id}-${dayOfWeek}-${startTime}-${index}`}
                   role={role}
+                  showDate={role !== "teacher"}
                   timeZone={timeZone}
                   schoolClass={schoolClass}
                   dayOfWeek={dayOfWeek}
@@ -1097,6 +1142,7 @@ function attendanceSessionDate(dayOfWeek, endTime, now, timeZone, attendance, cl
 
 function TimetableSessionRow({
   role,
+  showDate,
   timeZone,
   schoolClass,
   dayOfWeek,
@@ -1125,7 +1171,7 @@ function TimetableSessionRow({
     .format(new Date(`${sessionDate}T00:00:00`));
   return (
     <tr>
-      <td className="timetable-day"><time dateTime={sessionDate}>{sessionDateLabel}</time></td>
+      {showDate && <td className="timetable-day"><time dateTime={sessionDate}>{sessionDateLabel}</time></td>}
       <td className="timetable-time-cell"><Clock3 size={15} /><time>{startTime}</time><span>–</span><time>{endTime}</time></td>
       <td className="timetable-class-cell">
         <strong>{schoolClass.name}</strong>
