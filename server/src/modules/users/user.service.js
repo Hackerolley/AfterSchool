@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { Membership } from "../memberships/membership.model.js";
 import { StudentProfile } from "../students/student-profile.model.js";
 import { TeacherProfile } from "../teachers/teacher-profile.model.js";
@@ -5,6 +6,10 @@ import { hashPassword, User } from "./user.model.js";
 import { HttpError } from "../../utils/http-error.js";
 import { Organization } from "../organizations/organization.model.js";
 import { DEFAULT_MEMBER_ID_FORMATS, formatMemberId } from "./user-id.js";
+
+export function generateTemporaryPassword(role) {
+  return `${role}-${randomBytes(18).toString("base64url")}`;
+}
 
 async function generateMemberId(organizationId, role) {
   const organization = await Organization.findOneAndUpdate(
@@ -31,6 +36,7 @@ async function generateMemberId(organizationId, role) {
 export async function createOrganizationUser(organizationId, input) {
   let user = await User.findOne({ email: input.email });
   let createdUser = false;
+  let temporaryPassword;
   if (user) {
     if (user.status !== "active") {
       throw new HttpError(409, "This account is not active");
@@ -39,11 +45,12 @@ export async function createOrganizationUser(organizationId, input) {
       throw new HttpError(409, "This user is already a member of the organization");
     }
   } else {
+    temporaryPassword = input.password ? undefined : generateTemporaryPassword(input.role);
     user = await User.create({
       firstName: input.firstName,
       lastName: input.lastName,
       email: input.email,
-      passwordHash: await hashPassword(input.password || `${input.role}password`),
+      passwordHash: await hashPassword(input.password || temporaryPassword),
     });
     createdUser = true;
   }
@@ -106,5 +113,6 @@ export async function createOrganizationUser(organizationId, input) {
       email: user.email,
       status: user.status,
     },
+    ...(temporaryPassword ? { temporaryPassword } : {}),
   };
 }

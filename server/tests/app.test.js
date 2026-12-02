@@ -954,14 +954,9 @@ test("student and teacher profile updates accept only their own editable fields"
   assert.equal(updateTeacherSchema.safeParse({}).success, false);
 });
 
-test("admin password resets require six characters and reject extra fields", () => {
-  assert.equal(resetUserPasswordSchema.safeParse({ newPassword: "a-secure-new-password" }).success, true);
-  assert.equal(resetUserPasswordSchema.safeParse({ newPassword: "123456" }).success, true);
-  assert.equal(resetUserPasswordSchema.safeParse({ newPassword: "short" }).success, false);
-  assert.equal(
-    resetUserPasswordSchema.safeParse({ newPassword: "a-secure-new-password", mustChangePassword: false }).success,
-    false,
-  );
+test("admin password resets accept no client-supplied password", () => {
+  assert.equal(resetUserPasswordSchema.safeParse({}).success, true);
+  assert.equal(resetUserPasswordSchema.safeParse({ newPassword: "a-secure-new-password" }).success, false);
 });
 
 test("login accepts an organization slug but requires one organization identifier", () => {

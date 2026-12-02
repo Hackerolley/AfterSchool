@@ -691,9 +691,11 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
 
   async function submitCreate(payload) {
     const { type, ...body } = payload;
+    let temporaryPassword = "";
     if (type === "student" || type === "teacher") {
       const path = type === "student" ? "/students" : "/teachers";
-      await apiPost(path, { ...body, role: type }, orgId);
+      const response = await apiPost(path, { ...body, role: type }, orgId);
+      temporaryPassword = response.data?.temporaryPassword || "";
     } else if (type === "student-edit" || type === "teacher-edit") {
       const { itemId, ...updates } = body;
       await apiPatch(`/users/${itemId}`, updates, orgId);
@@ -722,7 +724,7 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
       await apiPost(`/classes/${body.classId}/enrollments`, { studentMembershipId: body.studentMembershipId }, orgId);
     }
     refresh();
-    return {
+    const message = {
       student: "The student has been added to your school.",
       teacher: "The teacher has been added to your school.",
       "student-edit": "The student profile has been updated.",
@@ -735,6 +737,7 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
       "timetable-request": "The timetable change has been sent to the school admin for approval.",
       enroll: "The student has been enrolled in the class.",
     }[type];
+    return temporaryPassword ? { message, temporaryPassword } : message;
   }
   async function saveAttendance(session) {
     await apiPost(`/classes/${session.classId}/attendance`, {
@@ -1506,7 +1509,7 @@ function PeoplePage({ role, data, loading, onCreate, onEdit, onStatusChange, onR
           </div>
           <div className="person-action-options">
             {!showInactive && <button className="person-action-option" type="button" onClick={() => runPersonAction("edit")}><Pencil size={18} /><span><strong>Edit profile</strong><small>Update this member’s details</small></span><ChevronRight size={17} /></button>}
-            <button className="person-action-option" type="button" onClick={() => runPersonAction("password")}><ShieldCheck size={18} /><span><strong>Reset password</strong><small>Set a temporary sign-in password</small></span><ChevronRight size={17} /></button>
+            <button className="person-action-option" type="button" onClick={() => runPersonAction("password")}><ShieldCheck size={18} /><span><strong>Reset password</strong><small>Generate a one-time sign-in password</small></span><ChevronRight size={17} /></button>
             <button className={`person-action-option ${showInactive ? "" : "is-destructive"}`} type="button" onClick={() => runPersonAction("status")}>
               {showInactive ? <PlayCircle size={18} /> : <PauseCircle size={18} />}
               <span><strong>{showInactive ? "Reactivate account" : "Deactivate account"}</strong><small>{showInactive ? "Restore access to the school" : "Temporarily remove school access"}</small></span>
@@ -1927,25 +1930,45 @@ function PasswordChangeDialog({ organizationId, onComplete }) {
   );
 }
 
+function TemporaryPasswordDisplay({ password }) {
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState("");
+
+  async function copyPassword() {
+    setCopyError("");
+    try {
+      await navigator.clipboard.writeText(password);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setCopyError("Copy is unavailable here. Select and copy the password manually.");
+    }
+  }
+
+  return (
+    <div className="temporary-password-result">
+      <span>Temporary password</span>
+      <div className="temporary-password-value">
+        <code>{password}</code>
+        <button className="button button-quiet button-small" type="button" onClick={copyPassword}>{copied ? "Copied" : "Copy"}</button>
+      </div>
+      {copyError && <small role="alert">{copyError}</small>}
+    </div>
+  );
+}
+
 function PasswordResetDialog({ item, organizationId, onClose, onComplete }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [temporaryPassword, setTemporaryPassword] = useState("");
 
   async function submit(event) {
     event.preventDefault();
     setError("");
-    const formData = new FormData(event.currentTarget);
-    const newPassword = String(formData.get("newPassword") || "");
-    const confirmPassword = String(formData.get("confirmPassword") || "");
-    if (newPassword !== confirmPassword) {
-      setError("The passwords do not match.");
-      return;
-    }
-
     setPending(true);
     try {
-      await apiPatch(`/users/${item._id}/password`, { newPassword }, organizationId);
-      onComplete();
+      const response = await apiPatch(`/users/${item._id}/password`, {}, organizationId);
+      setTemporaryPassword(response.data.temporaryPassword);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -1959,22 +1982,29 @@ function PasswordResetDialog({ item, organizationId, onClose, onComplete }) {
         <div className="modal-heading">
           <div>
             <p className="eyebrow">ACCOUNT SUPPORT</p>
-            <h2 id="password-reset-title">Reset password</h2>
-            <p>Set a temporary password for {fullName(item.user)}. Share it securely; they must choose a new one when they next sign in.</p>
+            <h2 id="password-reset-title">{temporaryPassword ? "Password reset" : "Reset password"}</h2>
+            <p>{temporaryPassword
+              ? `Share this one-time password securely with ${fullName(item.user)}. They must choose a new password at their next sign-in.`
+              : `Generate a unique temporary password for ${fullName(item.user)}. It will be shown once and must be changed at the next sign-in.`}</p>
           </div>
           <button className="icon-button modal-close" type="button" aria-label="Close dialog" disabled={pending} onClick={onClose}><X size={19} /></button>
         </div>
-        <form className="modal-form" onSubmit={submit}>
-          <PasswordField label="Temporary password" name="newPassword" autoFocus required minLength="6" maxLength="128" autoComplete="new-password" hint="Use at least 6 characters. Existing passwords cannot be viewed or recovered." />
-          <PasswordField label="Confirm temporary password" name="confirmPassword" required minLength="6" maxLength="128" autoComplete="new-password" />
-          {error && <div className="form-error" role="alert">{error}</div>}
-          <div className="modal-actions">
-            <button className="button button-quiet" type="button" disabled={pending} onClick={onClose}>Cancel</button>
-            <button className="button button-primary" type="submit" disabled={pending}>
-              {pending ? <><span className="spinner" />Resetting…</> : <>Set temporary password<ArrowRight size={16} /></>}
-            </button>
+        {temporaryPassword ? (
+          <div className="modal-form">
+            <TemporaryPasswordDisplay password={temporaryPassword} />
+            <div className="modal-actions"><button className="button button-primary" type="button" onClick={onComplete}>Done<ArrowRight size={16} /></button></div>
           </div>
-        </form>
+        ) : (
+          <form className="modal-form" onSubmit={submit}>
+            {error && <div className="form-error" role="alert">{error}</div>}
+            <div className="modal-actions">
+              <button className="button button-quiet" type="button" disabled={pending} onClick={onClose}>Cancel</button>
+              <button className="button button-primary" type="submit" disabled={pending}>
+                {pending ? <><span className="spinner" />Resetting…</> : <>Generate password<ArrowRight size={16} /></>}
+              </button>
+            </div>
+          </form>
+        )}
       </section>
     </div>
   );
@@ -1998,6 +2028,7 @@ function ActionDialog({ type, initialItem = null, initialClassId = "", courses =
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [successTemporaryPassword, setSuccessTemporaryPassword] = useState("");
   const personType = type.startsWith("student") ? "student" : type.startsWith("teacher") ? "teacher" : "";
   const editingPerson = type.endsWith("-edit") && Boolean(personType);
   const startingClassId = initialClassId || classes[0]?._id || "";
@@ -2105,8 +2136,13 @@ function ActionDialog({ type, initialItem = null, initialClassId = "", courses =
       };
     }
     try {
-      const message = await onSubmit(body);
-      setSuccessMessage(message || "Your changes have been saved.");
+      const result = await onSubmit(body);
+      if (result && typeof result === "object") {
+        setSuccessMessage(result.message || "Your changes have been saved.");
+        setSuccessTemporaryPassword(result.temporaryPassword || "");
+      } else {
+        setSuccessMessage(result || "Your changes have been saved.");
+      }
     } catch (error) {
       setFormError(error.message);
     } finally {
@@ -2123,6 +2159,12 @@ function ActionDialog({ type, initialItem = null, initialClassId = "", courses =
             <span className="action-success-icon"><Check size={25} /></span>
             <h3>All done</h3>
             <p>{successMessage}</p>
+            {successTemporaryPassword && (
+              <>
+                <TemporaryPasswordDisplay password={successTemporaryPassword} />
+                <p>Share it securely. The member must choose a new password at first sign-in.</p>
+              </>
+            )}
             <button className="button button-primary" type="button" onClick={onClose}>Done<ArrowRight size={16} /></button>
           </div>
         ) : (
@@ -2130,7 +2172,7 @@ function ActionDialog({ type, initialItem = null, initialClassId = "", courses =
           {personType && <>
             <div className="form-two"><FormField label="First name"><input autoFocus required name="firstName" autoComplete="given-name" defaultValue={initialItem?.user?.firstName || ""} /></FormField><FormField label="Last name"><input required name="lastName" autoComplete="family-name" defaultValue={initialItem?.user?.lastName || ""} /></FormField></div>
             <FormField label="Email address"><input required type="email" name="email" autoComplete="email" defaultValue={initialItem?.user?.email || ""} /></FormField>
-            {!editingPerson && <p className="temporary-password-note">Temporary password: <strong>{personType}password</strong>. They will be asked to change it after their first login.</p>}
+            {!editingPerson && <p className="temporary-password-note">A unique temporary password will be generated after the account is created. Share it securely; they must change it at first sign-in.</p>}
             {personType === "student" && <>
               <div className="form-section-title">STUDENT DETAILS <span>OPTIONAL</span></div>
               <div className="form-two"><FormField label="Date of birth"><input type="date" name="dateOfBirth" max={new Date().toISOString().slice(0, 10)} defaultValue={dateInputValue(initialItem?.profile?.dateOfBirth)} /></FormField><FormField label="Phone number"><input name="phoneNumber" type="tel" placeholder="+44 20 1234 5678" defaultValue={initialItem?.profile?.phoneNumber || ""} /></FormField></div>

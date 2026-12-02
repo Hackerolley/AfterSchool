@@ -93,9 +93,7 @@ export const updateUserStatusSchema = z.object({
   status: z.enum(["active", "inactive", "suspended"]),
 }).strict();
 
-export const resetUserPasswordSchema = z.object({
-  newPassword: passwordSchema,
-}).strict();
+export const resetUserPasswordSchema = z.object({}).strict();
 
 const updateIdentityFields = {
   firstName: z.string().trim().min(1).max(80).optional(),

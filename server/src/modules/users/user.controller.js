@@ -4,7 +4,7 @@ import { Enrollment } from "../enrollments/enrollment.model.js";
 import { StudentProfile } from "../students/student-profile.model.js";
 import { TeacherProfile } from "../teachers/teacher-profile.model.js";
 import { hashPassword, User } from "./user.model.js";
-import { createOrganizationUser } from "./user.service.js";
+import { createOrganizationUser, generateTemporaryPassword } from "./user.service.js";
 import { updateStudentSchema, updateTeacherSchema } from "./user.validator.js";
 import { HttpError } from "../../utils/http-error.js";
 import { paginationResult } from "../../utils/pagination.js";
@@ -13,6 +13,7 @@ const publicUserFields = "firstName lastName email status avatarUrl";
 
 export async function createUser(req, res) {
   const created = await createOrganizationUser(req.organization._id, req.body);
+  res.set("Cache-Control", "no-store");
   res.status(201).json({ success: true, data: created });
 }
 
@@ -122,12 +123,14 @@ export async function resetUserPassword(req, res) {
   const user = await User.findById(membership.user);
   if (!user) throw new HttpError(404, "Person not found");
 
-  user.passwordHash = await hashPassword(req.body.newPassword);
+  const temporaryPassword = generateTemporaryPassword(membership.role);
+  user.passwordHash = await hashPassword(temporaryPassword);
   await Promise.all([
     user.save(),
     Membership.updateMany({ user: user._id }, { $set: { mustChangePassword: true } }),
   ]);
-  res.json({ success: true, data: { mustChangePassword: true } });
+  res.set("Cache-Control", "no-store");
+  res.json({ success: true, data: { mustChangePassword: true, temporaryPassword } });
 }
 
 export async function updateMembershipStatus(req, res) {
