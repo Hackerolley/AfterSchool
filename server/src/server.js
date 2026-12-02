@@ -1,5 +1,7 @@
 import MongoStore from "connect-mongo";
+import { createServer } from "node:http";
 import { createApp } from "./app.js";
+import { attachChatSocket } from "./modules/chat/chat.socket.js";
 import { config } from "./config/env.js";
 import { connectDatabase, disconnectDatabase, getDatabaseState } from "./config/database.js";
 
@@ -47,7 +49,13 @@ async function startServer() {
     ttl: Math.ceil(config.SESSION_MAX_AGE_MS / 1000),
   });
   const app = createApp({ config, sessionStore, getDatabaseState });
-  const server = app.listen(config.PORT, () => {
+  const server = createServer(app);
+  const io = attachChatSocket(server, {
+    config,
+    sessionMiddleware: app.locals.sessionMiddleware,
+    sessionStore,
+  });
+  server.listen(config.PORT, () => {
     console.info(`AfterSchool API listening on port ${config.PORT}`);
   });
 
@@ -56,6 +64,7 @@ async function startServer() {
     if (isShuttingDown) return;
     isShuttingDown = true;
     console.info(`Received ${signal}; shutting down`);
+    io.engine.close();
     server.close(async (error) => {
       if (error) {
         console.error("HTTP server shutdown failed", error);

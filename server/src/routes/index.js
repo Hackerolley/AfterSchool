@@ -11,6 +11,7 @@ import libraryRoutes from "../modules/library/library.routes.js";
 import quranRoutes from "../modules/quran/quran.routes.js";
 import settingsRoutes from "../modules/settings/settings.routes.js";
 import notificationRoutes from "../modules/notifications/notification.routes.js";
+import chatRoutes from "../modules/chat/chat.routes.js";
 
 const router = Router();
 router.use("/auth", authRoutes);
@@ -24,6 +25,7 @@ router.use("/library", libraryRoutes);
 router.use("/quran", quranRoutes);
 router.use("/settings", settingsRoutes);
 router.use("/notifications", notificationRoutes);
+router.use("/chat", chatRoutes);
 router.use("/platform/organizations", organizationRoutes);
 
 export default router;

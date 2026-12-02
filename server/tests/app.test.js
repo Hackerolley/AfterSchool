@@ -45,6 +45,12 @@ import { privateDocumentUrl, privateVideoUrl } from "../src/modules/assignments/
 import { createProgressReportPdf } from "../src/modules/classes/progress-report.pdf.js";
 import { createLibraryItemSchema } from "../src/modules/library/library.validator.js";
 import { updateProgressSchema } from "../src/modules/quran/quran.validator.js";
+import {
+  conversationIdSchema,
+  createConversationSchema,
+  sendMessageSchema,
+} from "../src/modules/chat/chat.validator.js";
+import { isChatRolePair } from "../src/modules/chat/chat.service.js";
 import { clearQuranTokenCache, fetchQuranContent } from "../src/modules/quran/quran.service.js";
 import { isSupportedImage } from "../src/modules/settings/settings.upload.js";
 import { formatMemberId } from "../src/modules/users/user-id.js";
@@ -78,6 +84,28 @@ test("health check reports MongoDB connectivity", async () => {
     success: true,
     data: { status: "ok", database: "connected" },
   });
+});
+
+test("chat endpoints require an authenticated school session", async () => {
+  await request(makeApp()).get("/api/v1/chat/contacts").expect(401);
+});
+
+test("chat validation limits conversations to valid IDs and bounded non-empty messages", () => {
+  const membershipId = "507f1f77bcf86cd799439011";
+  assert.equal(createConversationSchema.safeParse({
+    participantMembershipId: membershipId,
+  }).success, true);
+  assert.equal(conversationIdSchema.safeParse({ conversationId: "invalid" }).success, false);
+  assert.equal(sendMessageSchema.safeParse({ conversationId: membershipId, content: "  hello  " }).success, true);
+  assert.equal(sendMessageSchema.safeParse({ conversationId: membershipId, content: "   " }).success, false);
+  assert.equal(sendMessageSchema.safeParse({ conversationId: membershipId, content: "x".repeat(2001) }).success, false);
+});
+
+test("chat role pairs are restricted to admin-teacher and teacher-student", () => {
+  assert.equal(isChatRolePair("admin", "teacher"), true);
+  assert.equal(isChatRolePair("teacher", "student"), true);
+  assert.equal(isChatRolePair("admin", "student"), false);
+  assert.equal(isChatRolePair("student", "student"), false);
 });
 
 test("school ID formats validate and generate dated sequential identifiers", () => {

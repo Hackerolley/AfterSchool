@@ -17,6 +17,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageCircle,
   Moon,
   PauseCircle,
   Pencil,
@@ -35,8 +36,10 @@ import {
   Upload,
 } from "lucide-react";
 import AssignmentPage from "./AssignmentPage.jsx";
+import ChatPage from "./ChatPage.jsx";
 import LibraryPage from "./LibraryPage.jsx";
 import NotificationBell from "./NotificationBell.jsx";
+import PasswordInput, { PasswordField } from "./PasswordInput.jsx";
 import QuranPage from "./QuranPage.jsx";
 import {
   apiGet,
@@ -67,6 +70,7 @@ const navigation = [
   { id: "timetable", label: "Timetable", icon: CalendarDays },
   { id: "courses", label: "Courses", icon: BookOpen },
   { id: "people", label: "People", icon: Users, adminOnly: true },
+  { id: "messages", label: "Messages", icon: MessageCircle },
   { id: "assignments", label: "Assignments", icon: ClipboardList, roleOnly: ["teacher", "student"] },
   { id: "library", label: "Library", icon: BookOpen },
   { id: "quran", label: "Quran Learning", icon: BookOpen, roleOnly: ["student"] },
@@ -455,10 +459,10 @@ function LoginScreen({ onLogin }) {
               <span>Email</span>
               <div className="input-wrap"><span className="input-at">@</span><input required type="email" autoComplete="username" placeholder="you@school.com" value={email} onChange={(event) => setEmail(event.target.value)} /></div>
             </label>
-            <label className="field">
-              <span>Password</span>
-              <input className="plain-input" required type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(event) => setPassword(event.target.value)} />
-            </label>
+            <div className="field">
+              <label htmlFor="login-password">Password</label>
+              <PasswordInput id="login-password" className="plain-input" required autoComplete="current-password" placeholder="Password" value={password} onChange={(event) => setPassword(event.target.value)} />
+            </div>
             {localError && <div className="form-error" role="alert">{localError}</div>}
             <button className="button button-primary login-submit" type="submit" disabled={pending}>
               {pending ? <><span className="spinner" /> Signing in…</> : "Sign in"}
@@ -813,6 +817,7 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
           {activePage === "timetable" && <TimetablePage role={role} classes={data.classes} attendance={data.attendance} timeZone={auth.school.timeZone || "UTC"} loading={loading} onConfigure={configureTimetable} onReview={reviewTimetableRequest} onRecordAttendance={(session) => setAttendanceDialog(session)} />}
           {activePage === "courses" && <CoursesPage courses={data.courses} archivedCourses={data.archivedCourses} loading={loading} role={role} onCreate={() => setDialog("course")} onEdit={(item) => openEditDialog("course", item)} onStatusChange={(item, status) => updateStatus("course", item, status)} />}
           {activePage === "people" && <PeoplePage role={role} data={data} loading={loading} onCreate={(type) => setDialog(type)} onEdit={openEditDialog} onStatusChange={updatePersonStatus} onResetPassword={setPasswordResetPerson} onOpenPerson={openPerson} search={search} setSearch={setSearch} />}
+          {activePage === "messages" && <ChatPage organizationId={orgId} userId={person.id} />}
           {activePage === "assignments" && <AssignmentPage role={role} assignments={data.assignments} classes={data.classes} loading={loading} organizationId={orgId} onRefresh={refresh} selectedAssignmentId={pendingAssignmentId} onAssignmentOpened={() => setPendingAssignmentId("")} />}
           {activePage === "library" && <LibraryPage role={role} items={data.library} loading={loading} organizationId={orgId} onRefresh={refresh} />}
           {activePage === "quran" && <QuranPage organizationId={orgId} studentName={fullName(person)} />}
@@ -1717,13 +1722,8 @@ function PasswordChangeDialog({ organizationId, onComplete }) {
           </div>
         </div>
         <form className="modal-form" onSubmit={submit}>
-          <FormField label="New password">
-            <input autoFocus required minLength="6" maxLength="128" type="password" name="newPassword" autoComplete="new-password" />
-            <small>Use at least 6 characters.</small>
-          </FormField>
-          <FormField label="Confirm new password">
-            <input required minLength="6" maxLength="128" type="password" name="confirmPassword" autoComplete="new-password" />
-          </FormField>
+          <PasswordField label="New password" name="newPassword" autoFocus required minLength="6" maxLength="128" autoComplete="new-password" hint="Use at least 6 characters." />
+          <PasswordField label="Confirm new password" name="confirmPassword" required minLength="6" maxLength="128" autoComplete="new-password" />
           {error && <div className="form-error" role="alert">{error}</div>}
           <div className="modal-actions">
             <button className="button button-primary" type="submit" disabled={pending}>
@@ -1774,13 +1774,8 @@ function PasswordResetDialog({ item, organizationId, onClose, onComplete }) {
           <button className="icon-button modal-close" type="button" aria-label="Close dialog" disabled={pending} onClick={onClose}><X size={19} /></button>
         </div>
         <form className="modal-form" onSubmit={submit}>
-          <FormField label="Temporary password">
-            <input autoFocus required minLength="6" maxLength="128" type="password" name="newPassword" autoComplete="new-password" />
-            <small>Use at least 6 characters. Existing passwords cannot be viewed or recovered.</small>
-          </FormField>
-          <FormField label="Confirm temporary password">
-            <input required minLength="6" maxLength="128" type="password" name="confirmPassword" autoComplete="new-password" />
-          </FormField>
+          <PasswordField label="Temporary password" name="newPassword" autoFocus required minLength="6" maxLength="128" autoComplete="new-password" hint="Use at least 6 characters. Existing passwords cannot be viewed or recovered." />
+          <PasswordField label="Confirm temporary password" name="confirmPassword" required minLength="6" maxLength="128" autoComplete="new-password" />
           {error && <div className="form-error" role="alert">{error}</div>}
           <div className="modal-actions">
             <button className="button button-quiet" type="button" disabled={pending} onClick={onClose}>Cancel</button>
@@ -2017,7 +2012,7 @@ function ActionDialog({ type, initialItem = null, initialClassId = "", courses =
             ))}
             <button className="text-button timetable-add" type="button" disabled={timetable.length >= 14} onClick={() => setTimetable((items) => [...items, { dayOfWeek: 1, startTime: "09:00", endTime: "10:00", googleMeetLink: "", zoomLink: "" }])}><Plus size={15} />Add another weekly session</button>
           </>}
-          {type === "organization" && <><div className="form-two"><FormField label="School name"><input autoFocus required name="name" maxLength="120" placeholder="e.g. Northfield Academy" /></FormField><FormField label="School slug"><input required name="slug" maxLength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="northfield-academy" /><small>Used when school members sign in.</small></FormField></div><div className="form-section-title">FIRST SCHOOL ADMIN</div><div className="form-two"><FormField label="First name"><input required name="adminFirstName" /></FormField><FormField label="Last name"><input required name="adminLastName" /></FormField></div><FormField label="Admin email"><input required type="email" name="adminEmail" /></FormField><FormField label="Temporary password"><input required minLength="6" maxLength="128" type="password" name="adminPassword" autoComplete="new-password" /><small>At least 6 characters. Share it securely with the administrator.</small></FormField></>}
+          {type === "organization" && <><div className="form-two"><FormField label="School name"><input autoFocus required name="name" maxLength="120" placeholder="e.g. Northfield Academy" /></FormField><FormField label="School slug"><input required name="slug" maxLength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="northfield-academy" /><small>Used when school members sign in.</small></FormField></div><div className="form-section-title">FIRST SCHOOL ADMIN</div><div className="form-two"><FormField label="First name"><input required name="adminFirstName" /></FormField><FormField label="Last name"><input required name="adminLastName" /></FormField></div><FormField label="Admin email"><input required type="email" name="adminEmail" /></FormField><PasswordField label="Temporary password" required minLength="6" maxLength="128" name="adminPassword" autoComplete="new-password" hint="At least 6 characters. Share it securely with the administrator." /></>}
           {formError && <div className="form-error" role="alert">{formError}</div>}
           <div className="modal-actions"><button className="button button-quiet" type="button" disabled={pending} onClick={onClose}>Cancel</button><button className="button button-primary" type="submit" disabled={pending || ((type === "class" || type === "class-edit") && (!courses.length || !teachers.length)) || (type === "enroll" && (!classes.length || !students.length)) || ((type === "timetable" || type === "timetable-request") && !classes.length)}>{pending ? <><span className="spinner" />{type === "student" ? "Adding student…" : type === "teacher" ? "Adding teacher…" : type === "course" ? "Creating course…" : type === "class" ? "Creating class…" : "Saving…"}</> : <>{config.button}<ArrowRight size={16} /></>}</button></div>
         </form>

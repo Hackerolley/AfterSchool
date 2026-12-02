@@ -1,6 +1,12 @@
 const API_URL = (import.meta.env.PROD
   ? "/api/v1"
   : import.meta.env.VITE_API_URL || "/api/v1").replace(/\/$/, "");
+export const SOCKET_URL = (
+  import.meta.env.VITE_SOCKET_URL
+  || (import.meta.env.PROD
+    ? "https://afterschool-k7up.onrender.com"
+    : new URL(API_URL, window.location.origin).origin)
+).replace(/\/$/, "");
 const CSRF_KEY = "afterschool.csrf";
 let csrfTokenRequest;
 

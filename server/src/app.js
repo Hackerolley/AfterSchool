@@ -36,7 +36,7 @@ export function createApp({ config, sessionStore, getDatabaseState }) {
     allowedHeaders: ["Content-Type", "X-CSRF-Token", "X-Organization-Id"],
   }));
   app.use(express.json({ limit: "1mb" }));
-  app.use(session({
+  const sessionMiddleware = session({
     name: "afterschool.sid",
     secret: config.SESSION_SECRET,
     store: sessionStore,
@@ -50,7 +50,10 @@ export function createApp({ config, sessionStore, getDatabaseState }) {
       maxAge: config.SESSION_MAX_AGE_MS,
       path: "/",
     },
-  }));
+  });
+  app.locals.sessionMiddleware = sessionMiddleware;
+  app.locals.sessionStore = sessionStore;
+  app.use(sessionMiddleware);
   app.use(csrfProtection);
 
   app.get("/api/v1/health", (req, res) => {
