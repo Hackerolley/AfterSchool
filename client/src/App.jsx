@@ -480,6 +480,7 @@ function LoginScreen({ onLogin }) {
 
 function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout }) {
   const [activePage, setActivePage] = useState("overview");
+  const [chatComposerFocused, setChatComposerFocused] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef(null);
@@ -753,7 +754,7 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
   });
 
   return (
-    <div className="dashboard-layout">
+    <div className={`dashboard-layout ${chatComposerFocused ? "chat-composer-focused" : ""}`}>
       <aside className={`sidebar ${mobileNavOpen ? "sidebar-open" : ""}`}>
         <div className="sidebar-brand"><Brand /><button className="icon-button sidebar-close" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)}><X size={18} /></button></div>
         <div className="school-picker">{auth.school.logoUrl ? <img className="school-monogram school-logo" src={auth.school.logoUrl} alt="" /> : <div className="school-monogram">{auth.school.name?.[0] || "S"}</div>}<div className="school-picker-copy"><strong>{auth.school.name}</strong><span>School workspace</span></div><ChevronDown size={15} /></div>
@@ -834,7 +835,7 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
           {activePage === "timetable" && <TimetablePage role={role} classes={data.classes} attendance={data.attendance} timeZone={auth.school.timeZone || "UTC"} loading={loading} onConfigure={configureTimetable} onReview={reviewTimetableRequest} onRecordAttendance={(session) => setAttendanceDialog(session)} />}
           {activePage === "courses" && <CoursesPage courses={data.courses} archivedCourses={data.archivedCourses} loading={loading} role={role} onCreate={() => setDialog("course")} onEdit={(item) => openEditDialog("course", item)} onStatusChange={(item, status) => updateStatus("course", item, status)} />}
           {activePage === "people" && <PeoplePage role={role} data={data} loading={loading} onCreate={(type) => setDialog(type)} onEdit={openEditDialog} onStatusChange={updatePersonStatus} onResetPassword={setPasswordResetPerson} onOpenPerson={openPerson} search={search} setSearch={setSearch} />}
-          {activePage === "messages" && <ChatPage organizationId={orgId} userId={person.id} />}
+          {activePage === "messages" && <ChatPage organizationId={orgId} userId={person.id} onComposerFocusChange={setChatComposerFocused} />}
           {activePage === "reports" && <ReportsPage classes={data.classes} loading={loading} role={role} onOpenClass={(schoolClass) => openClass(schoolClass, "progress")} />}
           {activePage === "assignments" && <AssignmentPage role={role} assignments={data.assignments} classes={data.classes} loading={loading} organizationId={orgId} onRefresh={refresh} selectedAssignmentId={pendingAssignmentId} onAssignmentOpened={() => setPendingAssignmentId("")} />}
           {activePage === "library" && <LibraryPage role={role} items={data.library} loading={loading} organizationId={orgId} onRefresh={refresh} />}

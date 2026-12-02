@@ -28,7 +28,7 @@ function addMessage(messages, message) {
     : [...messages, message];
 }
 
-export default function ChatPage({ organizationId, userId }) {
+export default function ChatPage({ organizationId, userId, onComposerFocusChange }) {
   const [contacts, setContacts] = useState([]);
   const [conversations, setConversations] = useState([]);
   const [activeConversation, setActiveConversation] = useState(null);
@@ -47,6 +47,8 @@ export default function ChatPage({ organizationId, userId }) {
   const localTypingRef = useRef(false);
   const localTypingTimerRef = useRef(null);
   const remoteTypingTimerRef = useRef(null);
+
+  useEffect(() => () => onComposerFocusChange(false), [onComposerFocusChange]);
 
   function stopTyping(conversationId = activeConversationRef.current?._id) {
     window.clearTimeout(localTypingTimerRef.current);
@@ -389,13 +391,20 @@ export default function ChatPage({ organizationId, userId }) {
                 </div>}
                 <div ref={messagesEndRef} />
               </div>
-              <form className="chat-composer" onSubmit={sendMessage}>
+              <form
+                className="chat-composer"
+                onSubmit={sendMessage}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) onComposerFocusChange(false);
+                }}
+              >
                 <textarea
                   aria-label="Write a message"
                   placeholder="Write a message…"
                   maxLength={2000}
                   rows={1}
                   value={draft}
+                  onFocus={() => onComposerFocusChange(true)}
                   onChange={(event) => updateDraft(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && !event.shiftKey) {
