@@ -172,6 +172,41 @@ export function classProgressReportUrl(classId, studentMembershipId, organizatio
   return `${API_URL}/classes/${classId}/progress-report/${studentMembershipId}.pdf?${params}`;
 }
 
+export async function downloadClassProgressReport(classId, studentMembershipId, organizationId, month) {
+  let response;
+  try {
+    response = await fetch(classProgressReportUrl(classId, studentMembershipId, organizationId, month), {
+      credentials: "include",
+      headers: { Accept: "application/pdf" },
+    });
+  } catch {
+    throw new ApiError("Can’t reach the school server. Check that the API is running, then try again.");
+  }
+
+  const contentType = response.headers.get("content-type") || "";
+  if (!response.ok || !contentType.includes("application/pdf")) {
+    const payload = contentType.includes("application/json")
+      ? await response.json().catch(() => null)
+      : null;
+    if (response.status === 401) {
+      window.dispatchEvent(new Event("afterschool:unauthorized"));
+    }
+    throw new ApiError(
+      payload?.message || `The server couldn't prepare this report (${response.status}). Please try again.`,
+      response.status,
+    );
+  }
+
+  const objectUrl = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = `progress-report-${month}-${studentMembershipId}.pdf`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
 export async function apiPatch(path, body, organizationId) {
   return request(path, { method: "PATCH", body, organizationId, csrfToken: await csrfToken() });
 }

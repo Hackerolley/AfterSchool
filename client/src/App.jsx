@@ -47,8 +47,8 @@ import {
   apiPost,
   apiPostForm,
   apiDelete,
-  classProgressReportUrl,
   classResourceFileUrl,
+  downloadClassProgressReport,
   getPlatformSession,
   getSchoolSession,
   login,
@@ -2169,6 +2169,7 @@ function ClassLearningDialog({ details, organizationId, role, onClose }) {
   const [learning, setLearning] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [downloadingReportId, setDownloadingReportId] = useState("");
   const [error, setError] = useState("");
   const [resourceType, setResourceType] = useState("youtube");
   const [progressStudentId, setProgressStudentId] = useState("");
@@ -2220,6 +2221,22 @@ function ClassLearningDialog({ details, organizationId, role, onClose }) {
   async function reloadLearning() {
     const response = await apiGet(`/classes/${schoolClass._id}/learning?month=${month}`, organizationId);
     setLearning(response.data);
+  }
+
+  async function downloadReport(studentMembershipId) {
+    if (!studentMembershipId) {
+      setError("Student membership is unavailable. Reload the class and try again.");
+      return;
+    }
+    setDownloadingReportId(studentMembershipId);
+    setError("");
+    try {
+      await downloadClassProgressReport(schoolClass._id, studentMembershipId, organizationId, month);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setDownloadingReportId("");
+    }
   }
 
   async function addResource(event) {
@@ -2374,7 +2391,7 @@ function ClassLearningDialog({ details, organizationId, role, onClose }) {
             <div className="class-learning-section">
               <div className="class-progress-toolbar">
                 <label className="field"><span>Report month</span><input required type="month" value={month} onChange={(event) => { if (event.target.value) setMonth(event.target.value); setProgressStudentId(""); setProgressForm(null); }} /></label>
-                {role === "student" && <a className="button button-primary button-small" href={classProgressReportUrl(schoolClass._id, students[0]?.membershipId || "", organizationId, month)} download>Download PDF report</a>}
+                {role === "student" && <button className="button button-primary button-small" type="button" onClick={() => downloadReport(students[0]?.membershipId)} disabled={downloadingReportId === students[0]?.membershipId}>{downloadingReportId === students[0]?.membershipId ? "Preparing report…" : "Download PDF report"}</button>}
               </div>
               {role === "student" ? (
                 students.map((student) => <StudentProgressSummary key={student.membershipId} student={student} />)
@@ -2401,7 +2418,7 @@ function ClassLearningDialog({ details, organizationId, role, onClose }) {
                   <div className="class-student-progress-list">
                     {students.map((student) => <article className="class-student-progress" key={student.membershipId}>
                       <div><strong>{fullName(student.user)}</strong><small>{student.progress?.currentTopic || "No progress update"}{student.progress?.grade !== undefined ? ` · Grade ${student.progress.grade}%` : ""}</small><small>Attendance {student.attendance.present + student.attendance.late}/{student.attendance.present + student.attendance.late + student.attendance.absent || 0} · Assignments {student.assignments.submitted}/{student.assignments.total}</small></div>
-                      <div className="class-student-progress-actions"><button className="button button-quiet button-small" type="button" onClick={() => editProgress(student)}>Update progress</button><a className="button button-quiet button-small" href={classProgressReportUrl(schoolClass._id, student.membershipId, organizationId, month)} download>PDF report</a></div>
+                      <div className="class-student-progress-actions"><button className="button button-quiet button-small" type="button" onClick={() => editProgress(student)}>Update progress</button><button className="button button-quiet button-small" type="button" onClick={() => downloadReport(student.membershipId)} disabled={downloadingReportId === student.membershipId}>{downloadingReportId === student.membershipId ? "Preparing…" : "PDF report"}</button></div>
                     </article>)}
                     {!students.length && <p className="details-empty">No active students are enrolled in this class.</p>}
                   </div>
