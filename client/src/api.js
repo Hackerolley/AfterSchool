@@ -1,11 +1,19 @@
-const API_URL = (import.meta.env.PROD
-  ? "/api/v1"
-  : import.meta.env.VITE_API_URL || "/api/v1").replace(/\/$/, "");
+const isProduction = import.meta.env.PROD;
+const configuredApiURL = import.meta.env.VITE_API_URL;
+const configuredSocketURL = import.meta.env.VITE_SOCKET_URL;
+const productionApiOrigin = (
+  configuredApiURL
+  || configuredSocketURL
+  || "https://afterschool-k7up.onrender.com"
+).replace(/\/api\/v1\/?$/, "").replace(/\/$/, "");
+const API_URL = (
+  isProduction
+    ? `${productionApiOrigin}/api/v1`
+    : configuredApiURL || "/api/v1"
+).replace(/\/$/, "");
 export const SOCKET_URL = (
-  import.meta.env.VITE_SOCKET_URL
-  || (import.meta.env.PROD
-    ? "https://afterschool-k7up.onrender.com"
-    : new URL(API_URL, window.location.origin).origin)
+  configuredSocketURL
+  || (isProduction ? productionApiOrigin : new URL(API_URL, window.location.origin).origin)
 ).replace(/\/$/, "");
 const CSRF_KEY = "afterschool.csrf";
 let csrfTokenRequest;
