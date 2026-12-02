@@ -12,6 +12,7 @@ const organizationSchema = new mongoose.Schema(
       match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
       maxlength: 80,
     },
+    schoolType: { type: String, enum: ["quran", "western", "both"], default: "both" },
     status: { type: String, enum: ["active", "suspended", "inactive"], default: "active" },
     logoUrl: { type: String, default: "" },
     logoPublicId: { type: String, default: "" },

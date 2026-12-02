@@ -9,11 +9,14 @@ import {
   Link as LinkIcon,
   Plus,
   Send,
+  Sparkles,
   X,
   Youtube,
 } from "lucide-react";
-import { apiGet, apiPatch, apiPostForm, assignmentFileUrl } from "./api.js";
+import { apiGet, apiPatch, apiPost, apiPostForm, assignmentFileUrl } from "./api.js";
 import PageHeader from "./PageHeader.jsx";
+
+const emptyAssignmentDraft = { title: "", instructions: "", contentText: "" };
 
 const contentLabels = {
   text: "Text assignment",
@@ -66,13 +69,17 @@ export default function AssignmentPage({
   const [showCreate, setShowCreate] = useState(false);
   const [submissionType, setSubmissionType] = useState("text");
   const [createType, setCreateType] = useState("text");
+  const [createDraft, setCreateDraft] = useState(emptyAssignmentDraft);
+  const [draftClassId, setDraftClassId] = useState("");
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiGenerating, setAiGenerating] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!selected && !showCreate) return undefined;
     const closeOnEscape = (event) => {
-      if (event.key === "Escape" && !pending) {
+      if (event.key === "Escape" && !pending && !aiGenerating) {
         setSelected(null);
         setShowCreate(false);
         setError("");
@@ -80,7 +87,7 @@ export default function AssignmentPage({
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [pending, selected, showCreate]);
+  }, [aiGenerating, pending, selected, showCreate]);
 
   async function openAssignment(assignment) {
     setSelected(assignment);
@@ -144,11 +151,41 @@ export default function AssignmentPage({
     try {
       await apiPostForm("/assignments", form, organizationId);
       setShowCreate(false);
+      setCreateDraft(emptyAssignmentDraft);
+      setDraftClassId("");
+      setAiPrompt("");
+      setCreateType("text");
       await onRefresh();
     } catch (requestError) {
       setError(requestError.message);
     } finally {
       setPending(false);
+    }
+  }
+
+  async function generateAssignmentDraft() {
+    if (!draftClassId) {
+      setError("Choose a class before generating an assignment.");
+      return;
+    }
+    if (!aiPrompt.trim()) {
+      setError("Describe what students should learn or practise.");
+      return;
+    }
+    setAiGenerating(true);
+    setError("");
+    try {
+      const response = await apiPost(
+        `/ai/classes/${draftClassId}/assignment-draft`,
+        { prompt: aiPrompt.trim() },
+        organizationId,
+      );
+      setCreateDraft(response.data);
+      setCreateType("text");
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setAiGenerating(false);
     }
   }
 
@@ -190,10 +227,23 @@ export default function AssignmentPage({
   }
 
   function closeDialog() {
-    if (pending) return;
+    if (pending || aiGenerating) return;
     setSelected(null);
     setShowCreate(false);
     setError("");
+    setCreateDraft(emptyAssignmentDraft);
+    setDraftClassId("");
+    setAiPrompt("");
+    setCreateType("text");
+  }
+
+  function openCreateDialog() {
+    setError("");
+    setCreateDraft(emptyAssignmentDraft);
+    setDraftClassId("");
+    setAiPrompt("");
+    setCreateType("text");
+    setShowCreate(true);
   }
 
   return (
@@ -204,7 +254,7 @@ export default function AssignmentPage({
         title="Assignments"
         description={role === "teacher" ? "Create work for your classes and review student submissions." : "Open an assignment, review the resources, and submit your work."}
         action={role === "teacher" && (
-          <button className="button button-primary" onClick={() => { setError(""); setShowCreate(true); }}>
+          <button className="button button-primary" onClick={openCreateDialog}>
             <Plus size={17} />New assignment
           </button>
         )}
@@ -216,7 +266,7 @@ export default function AssignmentPage({
           <span className="empty-icon"><ClipboardList size={21} /></span>
           <h3>{role === "teacher" ? "No assignments yet" : "You’re all caught up"}</h3>
           <p>{role === "teacher" ? "Create an assignment and choose one of your classes." : "Assignments for your enrolled classes will appear here."}</p>
-          {role === "teacher" && classes.length > 0 && <button className="button button-primary button-small" onClick={() => setShowCreate(true)}><Plus size={15} />Create assignment</button>}
+          {role === "teacher" && classes.length > 0 && <button className="button button-primary button-small" onClick={openCreateDialog}><Plus size={15} />Create assignment</button>}
         </div>
       ) : (
         <div className="assignment-list">
@@ -241,17 +291,25 @@ export default function AssignmentPage({
           <section className="modal assignment-modal" role="dialog" aria-modal="true" aria-labelledby="assignment-create-title">
             <div className="modal-heading"><div><p className="eyebrow">CLASSROOM WORK</p><h2 id="assignment-create-title">New assignment</h2><p>Choose a class and add the material students should work on.</p></div><button className="icon-button modal-close" aria-label="Close dialog" onClick={closeDialog}><X size={19} /></button></div>
             <form className="modal-form" onSubmit={createAssignment}>
-              <label className="form-field"><span>Class</span><select name="classId" required defaultValue=""><option value="" disabled>Select a class</option>{classes.map((item) => <option key={item._id} value={item._id}>{item.name}{item.course?.name ? ` · ${item.course.name}` : ""}</option>)}</select></label>
-              <label className="form-field"><span>Assignment title</span><input name="title" required maxLength="160" autoFocus placeholder="e.g. Fractions practice" /></label>
-              <label className="form-field"><span>Instructions <small>Optional</small></span><textarea name="instructions" rows="3" maxLength="4000" placeholder="Tell students what to do." /></label>
+              <label className="form-field"><span>Class</span><select name="classId" required value={draftClassId} onChange={(event) => setDraftClassId(event.target.value)}><option value="" disabled>Select a class</option>{classes.map((item) => <option key={item._id} value={item._id}>{item.name}{item.course?.name ? ` · ${item.course.name}` : ""}</option>)}</select></label>
+              <section className="ai-assignment-draft" aria-label="AI assignment draft">
+                <h3><Sparkles size={16} />Draft with AI</h3>
+                <label className="form-field"><span>What should students learn or practise?</span><textarea rows="2" maxLength="1200" value={aiPrompt} onChange={(event) => setAiPrompt(event.target.value)} placeholder="e.g. Create a short fractions exercise for beginners." /></label>
+                <button className="button button-quiet button-small" type="button" onClick={generateAssignmentDraft} disabled={pending || aiGenerating || !draftClassId || !aiPrompt.trim()}>
+                  <Sparkles size={14} />{aiGenerating ? "Generating draft…" : "Generate draft"}
+                </button>
+                <p>Gemini receives the class subject and your request. Do not include student names or personal details. Review every field before publishing.</p>
+              </section>
+              <label className="form-field"><span>Assignment title</span><input name="title" required maxLength="160" autoFocus value={createDraft.title} onChange={(event) => setCreateDraft({ ...createDraft, title: event.target.value })} placeholder="e.g. Fractions practice" /></label>
+              <label className="form-field"><span>Instructions <small>Optional</small></span><textarea name="instructions" rows="3" maxLength="4000" value={createDraft.instructions} onChange={(event) => setCreateDraft({ ...createDraft, instructions: event.target.value })} placeholder="Tell students what to do." /></label>
               <label className="form-field"><span>Assignment material</span><select name="contentType" value={createType} onChange={(event) => setCreateType(event.target.value)}><option value="text">Text assignment</option><option value="document">Upload a document</option><option value="link">Web link</option><option value="youtube">YouTube video</option></select></label>
-              {createType === "text" && <label className="form-field"><span>Assignment text</span><textarea name="contentText" required rows="5" maxLength="12000" placeholder="Write the assignment here." /></label>}
+              {createType === "text" && <label className="form-field"><span>Assignment text</span><textarea name="contentText" required rows="5" maxLength="12000" value={createDraft.contentText} onChange={(event) => setCreateDraft({ ...createDraft, contentText: event.target.value })} placeholder="Write the assignment here." /></label>}
               {createType === "document" && <label className="form-field"><span>Document</span><input name="file" type="file" required accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" /><small>PDF, Word, or plain text; maximum 10 MB.</small></label>}
               {createType === "link" && <label className="form-field"><span>Web link</span><input name="linkUrl" required type="url" maxLength="2048" placeholder="https://example.com/resource" /></label>}
               {createType === "youtube" && <label className="form-field"><span>YouTube video URL</span><input name="youtubeUrl" required type="url" maxLength="2048" placeholder="https://youtu.be/…" /></label>}
               <label className="form-field"><span>Due date <small>Optional</small></span><input name="dueAt" type="datetime-local" /></label>
               {error && <div className="form-error" role="alert">{error}</div>}
-              <div className="modal-actions"><button className="button button-quiet" type="button" onClick={closeDialog}>Cancel</button><button className="button button-primary" type="submit" disabled={pending || classes.length === 0}>{pending ? "Publishing…" : "Publish assignment"}<ArrowUpRight size={16} /></button></div>
+              <div className="modal-actions"><button className="button button-quiet" type="button" onClick={closeDialog}>Cancel</button><button className="button button-primary" type="submit" disabled={pending || aiGenerating || classes.length === 0}>{pending ? "Publishing…" : "Publish assignment"}<ArrowUpRight size={16} /></button></div>
             </form>
           </section>
         </div>

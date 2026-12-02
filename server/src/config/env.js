@@ -21,6 +21,8 @@ const envSchema = z.object({
   QURAN_CLIENT_ID: z.string().default(""),
   QURAN_CLIENT_SECRET: z.string().default(""),
   QURAN_API_ENV: z.enum(["production", "prelive"]).default("production"),
+  GEMINI_API_KEY: z.string().trim().default(""),
+  GEMINI_MODEL: z.string().trim().min(1).default("gemini-3.5-flash-lite"),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -24,6 +24,7 @@ export const updateOrganizationTimeZoneSchema = z.object({
 export const createOrganizationSchema = z.object({
   name: z.string().trim().min(1).max(120),
   slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80),
+  schoolType: z.enum(["quran", "western", "both"]).default("both"),
   admin: z.object({
     firstName: z.string().trim().min(1).max(80),
     lastName: z.string().trim().min(1).max(80),
@@ -50,6 +51,7 @@ export const listOrganizationMembershipsQuerySchema = z.object({
 export const updateOrganizationSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80).optional(),
+  schoolType: z.enum(["quran", "western", "both"]).optional(),
   status: z.enum(["active", "suspended", "inactive"]).optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, {
   message: "Provide at least one organization field to update",

@@ -45,6 +45,7 @@ import { privateDocumentUrl, privateVideoUrl } from "../src/modules/assignments/
 import { createProgressReportPdf } from "../src/modules/classes/progress-report.pdf.js";
 import { createLibraryItemSchema } from "../src/modules/library/library.validator.js";
 import { updateProgressSchema } from "../src/modules/quran/quran.validator.js";
+import { requireQuranAccess, schoolHasQuranAccess } from "../src/modules/quran/quran.access.js";
 import {
   chatTypingSchema,
   conversationIdSchema,
@@ -89,6 +90,24 @@ test("health check reports MongoDB connectivity", async () => {
 
 test("chat endpoints require an authenticated school session", async () => {
   await request(makeApp()).get("/api/v1/chat/contacts").expect(401);
+});
+
+test("AI endpoints require an authenticated school session", async () => {
+  const agent = request.agent(makeApp());
+  const csrfResponse = await agent.get("/api/v1/auth/csrf").expect(200);
+  const paths = [
+    ["/api/v1/ai/classes/507f1f77bcf86cd799439011/student-insights", { studentMembershipId: "507f1f77bcf86cd799439012", month: "2026-03" }],
+    ["/api/v1/ai/classes/507f1f77bcf86cd799439011/report-comment", { studentMembershipId: "507f1f77bcf86cd799439012", month: "2026-03" }],
+    ["/api/v1/ai/classes/507f1f77bcf86cd799439011/assignment-draft", { prompt: "Create a fractions exercise." }],
+  ];
+  for (const [path, body] of paths) {
+    const response = await agent
+      .post(path)
+      .set("X-CSRF-Token", csrfResponse.body.data.csrfToken)
+      .send(body)
+      .expect(401);
+    assert.equal(response.body.message, "Authentication required");
+  }
 });
 
 test("chat validation limits conversations to valid IDs and bounded non-empty messages", () => {
@@ -211,6 +230,20 @@ test("health check is unavailable when MongoDB is disconnected", async () => {
 test("Quran routes require an authenticated school student", async () => {
   await request(makeApp()).get("/api/v1/quran/chapters").expect(401);
   await request(makeApp()).get("/api/v1/quran/progress").expect(401);
+});
+
+test("Quran access follows school curriculum and preserves existing schools", () => {
+  assert.equal(schoolHasQuranAccess("quran"), true);
+  assert.equal(schoolHasQuranAccess("both"), true);
+  assert.equal(schoolHasQuranAccess("western"), false);
+  assert.equal(schoolHasQuranAccess(undefined), true);
+  assert.equal(schoolHasQuranAccess("unknown"), false);
+  let blocked;
+  requireQuranAccess({ organization: { schoolType: "western" } }, {}, (error) => { blocked = error; });
+  assert.equal(blocked.status, 403);
+  let allowed = false;
+  requireQuranAccess({ organization: { schoolType: "both" } }, {}, (error) => { allowed = !error; });
+  assert.equal(allowed, true);
 });
 
 test("Quran progress actions validate goals and canonical verse keys", () => {
@@ -961,6 +994,26 @@ test("platform organization creation requires an initial school admin and reject
     },
   });
   assert.equal(valid.success, true);
+  assert.equal(valid.data.schoolType, "both");
+  for (const schoolType of ["quran", "western", "both"]) {
+    assert.equal(createOrganizationSchema.safeParse({
+      name: "Example School",
+      slug: "example-school",
+      schoolType,
+      admin: {
+        firstName: "School",
+        lastName: "Admin",
+        email: "admin@example.com",
+        password: "123456",
+      },
+    }).success, true);
+  }
+  assert.equal(createOrganizationSchema.safeParse({
+    name: "Example School",
+    slug: "example-school",
+    schoolType: "invalid",
+    admin: { firstName: "School", lastName: "Admin", email: "admin@example.com", password: "123456" },
+  }).success, false);
   assert.equal(
     createOrganizationSchema.safeParse({
       name: "Example School",
@@ -1028,6 +1081,8 @@ test("platform school management validates filters, lifecycle states, and member
     limit: "50",
   }).success, true);
   assert.equal(updateOrganizationSchema.safeParse({ name: "Updated school", status: "suspended" }).success, true);
+  assert.equal(updateOrganizationSchema.safeParse({ schoolType: "quran" }).success, true);
+  assert.equal(updateOrganizationSchema.safeParse({ schoolType: "invalid" }).success, false);
   assert.equal(updateOrganizationSchema.safeParse({}).success, false);
   assert.equal(updatePlatformMembershipStatusSchema.safeParse({ status: "active" }).success, true);
   assert.equal(updatePlatformMembershipStatusSchema.safeParse({ status: "deleted" }).success, false);

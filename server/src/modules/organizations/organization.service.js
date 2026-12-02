@@ -17,7 +17,7 @@ export async function createOrganizationWithAdmin(input) {
       }
 
       const [organization] = await Organization.create(
-        [{ name: input.name, slug: input.slug }],
+        [{ name: input.name, slug: input.slug, schoolType: input.schoolType }],
         { session: databaseSession },
       );
       const [admin] = await User.create(
@@ -43,6 +43,7 @@ export async function createOrganizationWithAdmin(input) {
           id: organization._id,
           name: organization.name,
           slug: organization.slug,
+          schoolType: organization.schoolType,
           status: organization.status,
         },
         admin: {

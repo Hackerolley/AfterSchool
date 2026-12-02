@@ -63,6 +63,7 @@ const SCHOOL_KEY = "afterschool.school";
 const MODE_KEY = "afterschool.mode";
 const THEME_KEY = "afterschool.theme";
 const roleNames = { admin: "School admin", teacher: "Teacher", student: "Student" };
+const schoolTypeLabels = { quran: "Quran school", western: "Western/academic", both: "Quran + Western" };
 const countryDisplayNames = new Intl.DisplayNames(["en"], { type: "region" });
 const countryCodes = `AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW`;
 const residenceCountries = countryCodes.split(" ").map((code) => [code, countryDisplayNames.of(code)]);
@@ -186,6 +187,7 @@ function App() {
         slug: data.organization.slug,
         name: data.organization.name,
         logoUrl: data.organization.logoUrl || "",
+        schoolType: data.organization.schoolType || "both",
         timeZone: data.organization.timeZone || "UTC",
       };
       localStorage.setItem(SCHOOL_KEY, JSON.stringify(school));
@@ -531,7 +533,8 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
       : [{ label: "My classes", value: data.classes.length }, { label: "Assignments", value: data.assignments.length }];
   const availableNavigation = navigation
     .filter((item) => (!item.adminOnly || role === "admin" || (item.id === "people" && role === "teacher"))
-      && (!item.roleOnly || item.roleOnly.includes(role)))
+      && (!item.roleOnly || item.roleOnly.includes(role))
+      && (item.id !== "quran" || auth.school.schoolType !== "western"))
     .map((item) => (
       item.id === "classes" && role === "admin"
         ? { ...item, label: "Classes" }
@@ -785,7 +788,7 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
     >
       <aside className={`sidebar ${mobileNavOpen ? "sidebar-open" : ""}`}>
         <div className="sidebar-brand"><Brand /><button className="icon-button sidebar-close" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)}><X size={18} /></button></div>
-        <div className="school-picker">{auth.school.logoUrl ? <img className="school-monogram school-logo" src={auth.school.logoUrl} alt="" /> : <div className="school-monogram">{auth.school.name?.[0] || "S"}</div>}<div className="school-picker-copy"><strong>{auth.school.name}</strong><span>School workspace</span></div><ChevronDown size={15} /></div>
+        <div className="school-picker">{auth.school.logoUrl ? <img className="school-monogram school-logo" src={auth.school.logoUrl} alt="" /> : <div className="school-monogram">{auth.school.name?.[0] || "S"}</div>}<div className="school-picker-copy"><strong>{auth.school.name}</strong><span>{schoolTypeLabels[auth.school.schoolType] || "School workspace"}</span></div><ChevronDown size={15} /></div>
         <p className="nav-label">WORKSPACE</p>
         <nav className="side-nav" aria-label="Main navigation">
           {availableNavigation.map(({ id, label, icon: Icon }) => (
@@ -867,7 +870,7 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
           {activePage === "reports" && <ReportsPage classes={data.classes} loading={loading} role={role} onOpenClass={(schoolClass) => openClass(schoolClass, "progress")} />}
           {activePage === "assignments" && <AssignmentPage role={role} assignments={data.assignments} classes={data.classes} loading={loading} organizationId={orgId} onRefresh={refresh} selectedAssignmentId={pendingAssignmentId} onAssignmentOpened={() => setPendingAssignmentId("")} />}
           {activePage === "library" && <LibraryPage role={role} items={data.library} loading={loading} organizationId={orgId} onRefresh={refresh} />}
-          {activePage === "quran" && <QuranPage organizationId={orgId} studentName={fullName(person)} />}
+          {activePage === "quran" && role === "student" && auth.school.schoolType !== "western" && <QuranPage organizationId={orgId} studentName={fullName(person)} />}
           <footer className="content-footer"><span>© {new Date().getFullYear()} Afterschool</span><span>School, in sync.</span></footer>
         </div>
       </main>
@@ -1645,6 +1648,7 @@ function PlatformDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogo
       const result = await apiPost("/platform/organizations", {
         name: body.name,
         slug: body.slug,
+        schoolType: body.schoolType,
         admin: body.admin,
       });
       setSelectedSchoolId(String(result.data.organization.id));
@@ -1752,7 +1756,7 @@ function PlatformDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogo
                   <article className={`platform-school-row ${selectedSchoolId === organization._id ? "selected" : ""}`} key={organization._id}>
                     <button className="platform-school-select" onClick={() => { setSelectedSchoolId(organization._id); setMemberPage(1); }}>
                       <span className="platform-school-mark"><School size={18} /></span>
-                      <span className="platform-school-info"><strong>{organization.name}</strong><small>{organization.slug} · Created {new Date(organization.createdAt).toLocaleDateString()}</small></span>
+                      <span className="platform-school-info"><strong>{organization.name}</strong><small>{organization.slug} · {schoolTypeLabels[organization.schoolType] || "Quran + Western"} · Created {new Date(organization.createdAt).toLocaleDateString()}</small></span>
                       <span className={`status-pill ${organization.status}`}>{organization.status === "inactive" ? "archived" : organization.status}</span>
                       <span className="platform-school-count"><strong>{organization.membershipCounts.active}</strong><small>active members</small></span>
                       <span className="platform-school-count"><strong>{organization.membershipCounts.activeAdmins}</strong><small>active admins</small></span>
@@ -1823,6 +1827,7 @@ function EditOrganizationDialog({ organization, onClose, onSubmit }) {
       await onSubmit({
         name: String(form.get("name") || "").trim(),
         slug: String(form.get("slug") || "").trim().toLowerCase(),
+        schoolType: String(form.get("schoolType") || "both"),
       });
     } catch (error) {
       setFormError(error.message);
@@ -1833,10 +1838,11 @@ function EditOrganizationDialog({ organization, onClose, onSubmit }) {
   return (
     <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) onClose(); }}>
       <section className="modal" role="dialog" aria-modal="true" aria-labelledby="edit-school-title">
-        <div className="modal-heading"><div><p className="eyebrow">SCHOOL SETTINGS</p><h2 id="edit-school-title">Edit school</h2><p>Update the school name or sign-in slug.</p></div><button className="icon-button modal-close" aria-label="Close dialog" disabled={pending} onClick={onClose}><X size={19} /></button></div>
+        <div className="modal-heading"><div><p className="eyebrow">SCHOOL SETTINGS</p><h2 id="edit-school-title">Edit school</h2><p>Update the school name, sign-in slug, or curriculum.</p></div><button className="icon-button modal-close" aria-label="Close dialog" disabled={pending} onClick={onClose}><X size={19} /></button></div>
         <form className="modal-form" onSubmit={submit}>
           <FormField label="School name"><input required autoFocus maxLength="120" name="name" defaultValue={organization.name} /></FormField>
           <FormField label="School slug"><input required maxLength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" name="slug" defaultValue={organization.slug} /><small>Members use this slug when signing in.</small></FormField>
+          <FormField label="School curriculum"><select name="schoolType" defaultValue={organization.schoolType || "both"}><option value="quran">Quran school</option><option value="western">Western/academic school</option><option value="both">Quran + Western/academic</option></select><small>Quran schools get student Quran Learning tools, including recitation and memorization tracking.</small></FormField>
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <div className="form-actions"><button className="button button-quiet" type="button" disabled={pending} onClick={onClose}>Cancel</button><button className="button button-primary" type="submit" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button></div>
         </form>
@@ -2090,6 +2096,7 @@ function ActionDialog({ type, initialItem = null, initialClassId = "", courses =
     } else {
       body.name = value("name");
       body.slug = value("slug").toLowerCase();
+      body.schoolType = value("schoolType");
       body.admin = {
         firstName: value("adminFirstName"),
         lastName: value("adminLastName"),
@@ -2197,7 +2204,7 @@ function ActionDialog({ type, initialItem = null, initialClassId = "", courses =
             ))}
             <button className="text-button timetable-add" type="button" disabled={timetable.length >= 14} onClick={() => setTimetable((items) => [...items, { dayOfWeek: 1, startTime: "09:00", endTime: "10:00", googleMeetLink: "", zoomLink: "" }])}><Plus size={15} />Add another weekly session</button>
           </>}
-          {type === "organization" && <><div className="form-two"><FormField label="School name"><input autoFocus required name="name" maxLength="120" placeholder="e.g. Northfield Academy" /></FormField><FormField label="School slug"><input required name="slug" maxLength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="northfield-academy" /><small>Used when school members sign in.</small></FormField></div><div className="form-section-title">FIRST SCHOOL ADMIN</div><div className="form-two"><FormField label="First name"><input required name="adminFirstName" /></FormField><FormField label="Last name"><input required name="adminLastName" /></FormField></div><FormField label="Admin email"><input required type="email" name="adminEmail" /></FormField><PasswordField label="Temporary password" required minLength="6" maxLength="128" name="adminPassword" autoComplete="new-password" hint="At least 6 characters. Share it securely with the administrator." /></>}
+          {type === "organization" && <><div className="form-two"><FormField label="School name"><input autoFocus required name="name" maxLength="120" placeholder="e.g. Northfield Academy" /></FormField><FormField label="School slug"><input required name="slug" maxLength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="northfield-academy" /><small>Used when school members sign in.</small></FormField></div><FormField label="School curriculum"><select name="schoolType" required defaultValue=""><option value="" disabled>Select a curriculum</option><option value="quran">Quran school</option><option value="western">Western/academic school</option><option value="both">Quran + Western/academic</option></select><small>Quran schools enable student Quran Learning tools: reader, recitation, Hifz/memorization tracking, bookmarks, and daily goals.</small></FormField><div className="form-section-title">FIRST SCHOOL ADMIN</div><div className="form-two"><FormField label="First name"><input required name="adminFirstName" /></FormField><FormField label="Last name"><input required name="adminLastName" /></FormField></div><FormField label="Admin email"><input required type="email" name="adminEmail" /></FormField><PasswordField label="Temporary password" required minLength="6" maxLength="128" name="adminPassword" autoComplete="new-password" hint="At least 6 characters. Share it securely with the administrator." /></>}
           {formError && <div className="form-error" role="alert">{formError}</div>}
           <div className="modal-actions"><button className="button button-quiet" type="button" disabled={pending} onClick={onClose}>Cancel</button><button className="button button-primary" type="submit" disabled={pending || ((type === "class" || type === "class-edit") && (!courses.length || !teachers.length)) || (type === "enroll" && (!classes.length || !students.length)) || ((type === "timetable" || type === "timetable-request") && !classes.length)}>{pending ? <><span className="spinner" />{type === "student" ? "Adding student…" : type === "teacher" ? "Adding teacher…" : type === "course" ? "Creating course…" : type === "class" ? "Creating class…" : "Saving…"}</> : <>{config.button}<ArrowRight size={16} /></>}</button></div>
         </form>
@@ -2359,6 +2366,8 @@ function ClassLearningDialog({ details, organizationId, role, onClose }) {
   const [resourceType, setResourceType] = useState("youtube");
   const [progressStudentId, setProgressStudentId] = useState("");
   const [progressForm, setProgressForm] = useState(null);
+  const [aiInsightsByStudent, setAiInsightsByStudent] = useState({});
+  const [aiAction, setAiAction] = useState("");
   const [attendanceDate, setAttendanceDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [attendanceDraft, setAttendanceDraft] = useState({});
   const [attendanceSaved, setAttendanceSaved] = useState("");
@@ -2406,6 +2415,40 @@ function ClassLearningDialog({ details, organizationId, role, onClose }) {
   async function reloadLearning() {
     const response = await apiGet(`/classes/${schoolClass._id}/learning?month=${month}`, organizationId);
     setLearning(response.data);
+    setAiInsightsByStudent({});
+  }
+
+  async function generateStudentInsights(student) {
+    setAiAction(`${student.membershipId}:insights`);
+    setError("");
+    try {
+      const response = await apiPost(`/ai/classes/${schoolClass._id}/student-insights`, {
+        studentMembershipId: student.membershipId,
+        month,
+      }, organizationId);
+      setAiInsightsByStudent((current) => ({ ...current, [student.membershipId]: response.data }));
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setAiAction("");
+    }
+  }
+
+  async function draftReportComment() {
+    if (!selectedStudent || !progressForm) return;
+    setAiAction(`${selectedStudent.membershipId}:report`);
+    setError("");
+    try {
+      const response = await apiPost(`/ai/classes/${schoolClass._id}/report-comment`, {
+        studentMembershipId: selectedStudent.membershipId,
+        month,
+      }, organizationId);
+      setProgressForm((current) => current ? { ...current, feedback: response.data.comment } : current);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setAiAction("");
+    }
   }
 
   async function downloadReport(studentMembershipId) {
@@ -2575,7 +2618,7 @@ function ClassLearningDialog({ details, organizationId, role, onClose }) {
           ) : (
             <div className="class-learning-section">
               <div className="class-progress-toolbar">
-                <label className="field"><span>Report month</span><input required type="month" value={month} onChange={(event) => { if (event.target.value) setMonth(event.target.value); setProgressStudentId(""); setProgressForm(null); }} /></label>
+                <label className="field"><span>Report month</span><input required type="month" value={month} onChange={(event) => { if (event.target.value) setMonth(event.target.value); setProgressStudentId(""); setProgressForm(null); setAiInsightsByStudent({}); }} /></label>
                 {role === "student" && <button className="button button-primary button-small" type="button" onClick={() => downloadReport(students[0]?.membershipId)} disabled={downloadingReportId === students[0]?.membershipId}>{downloadingReportId === students[0]?.membershipId ? "Preparing report…" : "Download PDF report"}</button>}
               </div>
               {role === "student" ? (
@@ -2597,14 +2640,36 @@ function ClassLearningDialog({ details, organizationId, role, onClose }) {
                       <FormField label="Monthly grade (%)"><input type="number" min="0" max="100" step="1" value={progressForm.grade} onChange={(event) => setProgressForm({ ...progressForm, grade: event.target.value })} /></FormField>
                     </div>
                     <FormField label="Feedback for student"><textarea rows="3" maxLength="4000" value={progressForm.feedback} onChange={(event) => setProgressForm({ ...progressForm, feedback: event.target.value })} /></FormField>
+                    <button className="button button-quiet button-small ai-report-draft-button" type="button" onClick={draftReportComment} disabled={saving || Boolean(aiAction)}>
+                      <Sparkles size={14} />{aiAction === `${selectedStudent.membershipId}:report` ? "Drafting comment…" : "Draft feedback with AI"}
+                    </button>
+                    <p className="ai-review-note">Monthly progress metrics are sent to Gemini; student identifiers and private notes are excluded. Review and edit before saving.</p>
                     <FormField label="Private teacher notes"><textarea rows="3" maxLength="4000" value={progressForm.teacherNotes} onChange={(event) => setProgressForm({ ...progressForm, teacherNotes: event.target.value })} /></FormField>
                     <div className="modal-actions"><button className="button button-quiet button-small" type="button" onClick={() => { setProgressStudentId(""); setProgressForm(null); }}>Cancel</button><button className="button button-primary button-small" type="submit" disabled={saving}>{saving ? "Saving…" : "Save progress"}</button></div>
                   </form>}
                   <div className="class-student-progress-list">
-                    {students.map((student) => <article className="class-student-progress" key={student.membershipId}>
-                      <div><strong>{fullName(student.user)}</strong><small>{student.progress?.currentTopic || "No progress update"}{student.progress?.grade !== undefined ? ` · Grade ${student.progress.grade}%` : ""}</small><small>Attendance {student.attendance.present + student.attendance.late}/{student.attendance.present + student.attendance.late + student.attendance.absent || 0} · Assignments {student.assignments.submitted}/{student.assignments.total}</small></div>
-                      <div className="class-student-progress-actions"><button className="button button-quiet button-small" type="button" onClick={() => editProgress(student)}>Update progress</button><button className="button button-quiet button-small" type="button" onClick={() => downloadReport(student.membershipId)} disabled={downloadingReportId === student.membershipId}>{downloadingReportId === student.membershipId ? "Preparing…" : "PDF report"}</button></div>
-                    </article>)}
+                    {students.map((student) => <div className="class-student-progress-entry" key={student.membershipId}>
+                      <article className="class-student-progress">
+                        <div><strong>{fullName(student.user)}</strong><small>{student.progress?.currentTopic || "No progress update"}{student.progress?.grade !== undefined ? ` · Grade ${student.progress.grade}%` : ""}</small><small>Attendance {student.attendance.present + student.attendance.late}/{student.attendance.present + student.attendance.late + student.attendance.absent || 0} · Assignments {student.assignments.submitted}/{student.assignments.total}</small></div>
+                        <div className="class-student-progress-actions">
+                          <button className="button button-quiet button-small" type="button" onClick={() => editProgress(student)}>Update progress</button>
+                          <button className="button button-quiet button-small" type="button" onClick={() => downloadReport(student.membershipId)} disabled={downloadingReportId === student.membershipId}>{downloadingReportId === student.membershipId ? "Preparing…" : "PDF report"}</button>
+                          <button className="button button-quiet button-small" type="button" onClick={() => generateStudentInsights(student)} disabled={saving || Boolean(aiAction)}>
+                            <Sparkles size={13} />{aiAction === `${student.membershipId}:insights` ? "Analyzing…" : "AI insights"}
+                          </button>
+                        </div>
+                      </article>
+                      {aiInsightsByStudent[student.membershipId] && <section className="ai-insights-card" aria-label={`AI progress insights for ${fullName(student.user)}`}>
+                        <h4><Sparkles size={15} />Progress insights</h4>
+                        <p>{aiInsightsByStudent[student.membershipId].summary}</p>
+                        <div className="ai-insights-columns">
+                          <div><strong>Strengths</strong><ul>{aiInsightsByStudent[student.membershipId].strengths.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></div>
+                          <div><strong>Focus areas</strong><ul>{aiInsightsByStudent[student.membershipId].focusAreas.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></div>
+                          <div><strong>Suggested next steps</strong><ul>{aiInsightsByStudent[student.membershipId].nextSteps.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></div>
+                        </div>
+                        <small className="ai-review-note">Gemini uses progress metrics only; identifiers and private notes are excluded. Review before sharing; these suggestions are not an assessment or decision.</small>
+                      </section>}
+                    </div>)}
                     {!students.length && <p className="details-empty">No active students are enrolled in this class.</p>}
                   </div>
                 </>

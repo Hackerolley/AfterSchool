@@ -2105,6 +2105,19 @@ html[data-theme="dark"] .login-form .plain-input { color: #f2f6fc; }
 .class-resource-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .class-resource-video-player { display: block; width: 100%; max-height: 430px; background: #101827; }
 .class-resource-note { white-space: pre-wrap; }
+.ai-assignment-draft { display: grid; gap: 10px; padding: 14px; border: 1px solid #d5e7fb; border-radius: 12px; background: #f3f8ff; }
+.ai-assignment-draft h3 { display: flex; align-items: center; gap: 7px; margin: 0; color: #155eb0; font-size: 13px; font-weight: 650; }
+.ai-assignment-draft .form-field { gap: 6px; }
+.ai-assignment-draft > p, .ai-review-note { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+.class-progress-form .ai-report-draft-button { justify-self: start; }
+.class-student-progress-entry { display: grid; gap: 8px; }
+.ai-insights-card { display: grid; gap: 10px; padding: 14px; border: 1px solid #d5e7fb; border-radius: 11px; background: #f7faff; }
+.ai-insights-card h4 { display: flex; align-items: center; gap: 7px; margin: 0; color: #155eb0; font-size: 12px; }
+.ai-insights-card > p { margin: 0; color: var(--ink); font-size: 12px; line-height: 1.6; }
+.ai-insights-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ai-insights-columns > div { min-width: 0; }
+.ai-insights-columns strong { color: var(--ink); font-size: 10px; }
+.ai-insights-columns ul { display: grid; gap: 5px; margin: 6px 0 0; padding-left: 16px; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .class-progress-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .class-progress-toolbar .field { width: min(220px, 55%); }
 .class-progress-toolbar input { min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--paper); }
@@ -2133,7 +2146,9 @@ html[data-theme="dark"] .class-resource-copy h4,
 html[data-theme="dark"] .class-resource-form .form-field > span,
 html[data-theme="dark"] .class-progress-form .form-field > span,
 html[data-theme="dark"] .class-student-progress strong,
-html[data-theme="dark"] .student-progress-feedback strong { color: var(--ink); }
+html[data-theme="dark"] .student-progress-feedback strong,
+html[data-theme="dark"] .ai-insights-columns strong,
+html[data-theme="dark"] .ai-insights-card > p { color: var(--ink); }
 html[data-theme="dark"] .class-learning-tabs { border-color: var(--line); }
 html[data-theme="dark"] .class-learning-tabs button.selected { color: #dcecff; background: #1d416c; }
 html[data-theme="dark"] .class-resource-form,
@@ -2142,6 +2157,10 @@ html[data-theme="dark"] .attendance-register,
 html[data-theme="dark"] .student-progress-summary,
 html[data-theme="dark"] .class-resource-card,
 html[data-theme="dark"] .class-student-progress { background: var(--paper); }
+html[data-theme="dark"] .ai-assignment-draft,
+html[data-theme="dark"] .ai-insights-card { border-color: var(--line); background: var(--paper); }
+html[data-theme="dark"] .ai-assignment-draft h3,
+html[data-theme="dark"] .ai-insights-card h4 { color: #9dcaff; }
 html[data-theme="dark"] .student-progress-summary .details-summary { border-color: var(--line); }
 html[data-theme="dark"] .class-learning-success { color: #9cddb6; }
 
@@ -2153,6 +2172,7 @@ html[data-theme="dark"] .class-learning-success { color: #9cddb6; }
   .class-resource-form .form-two, .class-progress-form .form-two { grid-template-columns: minmax(0, 1fr); }
   .class-student-progress { align-items: flex-start; flex-direction: column; }
   .class-student-progress-actions { flex-wrap: wrap; }
+  .ai-insights-columns { grid-template-columns: minmax(0, 1fr); gap: 9px; }
   .class-progress-toolbar { align-items: flex-start; flex-direction: column; }
   .class-progress-toolbar .field { width: 100%; }
 }
