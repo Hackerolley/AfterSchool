@@ -481,6 +481,7 @@ function LoginScreen({ onLogin }) {
 function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout }) {
   const [activePage, setActivePage] = useState("overview");
   const [chatComposerFocused, setChatComposerFocused] = useState(false);
+  const [chatVisualViewport, setChatVisualViewport] = useState(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef(null);
@@ -502,6 +503,26 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
   const role = auth.role;
   const orgId = auth.school.id;
   const person = auth.user;
+
+  useEffect(() => {
+    if (!chatComposerFocused || !window.visualViewport) {
+      setChatVisualViewport(null);
+      return undefined;
+    }
+    const viewport = window.visualViewport;
+    const updateViewport = () => setChatVisualViewport({
+      height: viewport.height,
+      top: viewport.offsetTop,
+    });
+    updateViewport();
+    viewport.addEventListener("resize", updateViewport);
+    viewport.addEventListener("scroll", updateViewport);
+    return () => {
+      viewport.removeEventListener("resize", updateViewport);
+      viewport.removeEventListener("scroll", updateViewport);
+    };
+  }, [chatComposerFocused]);
+
   const overviewStats = role === "admin"
     ? [{ label: "Students", value: data.students.length }, { label: "Teachers", value: data.teachers.length }]
     : role === "teacher"
@@ -754,7 +775,13 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
   });
 
   return (
-    <div className={`dashboard-layout ${chatComposerFocused ? "chat-composer-focused" : ""}`}>
+    <div
+      className={`dashboard-layout ${chatComposerFocused ? "chat-composer-focused" : ""}`}
+      style={chatVisualViewport ? {
+        "--chat-visual-height": `${chatVisualViewport.height}px`,
+        "--chat-visual-top": `${chatVisualViewport.top}px`,
+      } : undefined}
+    >
       <aside className={`sidebar ${mobileNavOpen ? "sidebar-open" : ""}`}>
         <div className="sidebar-brand"><Brand /><button className="icon-button sidebar-close" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)}><X size={18} /></button></div>
         <div className="school-picker">{auth.school.logoUrl ? <img className="school-monogram school-logo" src={auth.school.logoUrl} alt="" /> : <div className="school-monogram">{auth.school.name?.[0] || "S"}</div>}<div className="school-picker-copy"><strong>{auth.school.name}</strong><span>School workspace</span></div><ChevronDown size={15} /></div>
