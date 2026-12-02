@@ -49,13 +49,29 @@ export async function listConversations(req, res) {
     listChatContacts(req.organization._id, req.membership),
   ]);
   const eligibleContactIds = new Set(contacts.map((contact) => contact.membershipId.toString()));
+  const eligibleConversations = conversations.filter((conversation) => eligibleContactIds.has(
+    otherParticipant(conversation, req.membership._id)?._id.toString(),
+  ));
+  const unreadCounts = await ChatMessage.aggregate([
+    {
+      $match: {
+        organization: req.organization._id,
+        conversation: { $in: eligibleConversations.map((conversation) => conversation._id) },
+        sender: { $ne: req.membership._id },
+        readAt: { $exists: false },
+      },
+    },
+    { $group: { _id: "$conversation", count: { $sum: 1 } } },
+  ]);
+  const unreadCountByConversation = new Map(
+    unreadCounts.map(({ _id, count }) => [_id.toString(), count]),
+  );
   res.json({
     success: true,
-    data: conversations
-      .filter((conversation) => eligibleContactIds.has(
-        otherParticipant(conversation, req.membership._id)?._id.toString(),
-      ))
-      .map((conversation) => serializeConversation(conversation, req.membership._id)),
+    data: eligibleConversations.map((conversation) => ({
+      ...serializeConversation(conversation, req.membership._id),
+      unreadCount: unreadCountByConversation.get(conversation._id.toString()) || 0,
+    })),
   });
 }
 

@@ -43,6 +43,7 @@ import ChatPage from "./ChatPage.jsx";
 import LibraryPage from "./LibraryPage.jsx";
 import NotificationBell from "./NotificationBell.jsx";
 import PasswordInput, { PasswordField } from "./PasswordInput.jsx";
+import PageHeader from "./PageHeader.jsx";
 import QuranPage from "./QuranPage.jsx";
 import {
   apiGet,
@@ -961,13 +962,7 @@ function Overview({ role, data, loading, onNavigate, onEnroll, onOpenClass }) {
 function ReportsPage({ classes, loading, role, onOpenClass }) {
   return (
     <section className="reports-page">
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">STUDENT PROGRESS</p>
-          <h2>Monthly reports</h2>
-          <p className="muted">Choose a class to view or download its monthly progress reports.</p>
-        </div>
-      </div>
+      <PageHeader variant="hero" eyebrow="STUDENT PROGRESS" title="Monthly reports" description="Choose a class to view or download its monthly progress reports." />
       {loading ? <LoadingCards /> : classes.length ? (
         <div className="reports-class-list">
           {classes.map((schoolClass) => (
@@ -1030,10 +1025,13 @@ function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigu
 
   return (
     <>
-      <div className="page-heading">
-        <div><p className="eyebrow">YOUR WEEK AT A GLANCE</p><h2>Timetable</h2><p className="muted">Class times are shown in your school's local time.</p></div>
-        {(role === "admin" || role === "teacher") && <button className="button button-primary" onClick={() => onConfigure()}><Plus size={17} />{role === "admin" ? "Edit timetable" : "Request a change"}</button>}
-      </div>
+      <PageHeader
+        variant="hero"
+        eyebrow="YOUR WEEK AT A GLANCE"
+        title="Timetable"
+        description="Class times are shown in your school's local time."
+        action={(role === "admin" || role === "teacher") && <button className="button button-primary" onClick={() => onConfigure()}><Plus size={17} />{role === "admin" ? "Edit timetable" : "Request a change"}</button>}
+      />
       {role === "admin" && pendingClasses.length > 0 && (
         <section className="timetable-requests" aria-labelledby="timetable-requests-title">
           <div className="section-row"><div><p className="eyebrow">ADMIN REVIEW</p><h2 id="timetable-requests-title">Teacher change requests</h2></div><span className="timetable-request-count">{pendingClasses.length} pending</span></div>
@@ -1407,7 +1405,7 @@ function ClassesPage({ role, classes, archivedClasses, loading, search, setSearc
   });
   return (
     <>
-      <div className="page-heading"><div><p className="eyebrow">THE PEOPLE & PLACES</p><h2>Classes</h2><p className="muted">A home for curiosity, community, and a little bit of magic.</p></div><div className="classes-page-actions">{role === "admin" && <button className="button button-primary" onClick={onCreate}><Plus size={17} />Create class</button>}<div className="search-control"><Search size={16} /><input aria-label="Search classes" placeholder="Find a class…" value={search} onChange={(event) => setSearch(event.target.value)} /></div></div></div>
+      <PageHeader className="classes-page-header" variant="hero" eyebrow="THE PEOPLE & PLACES" title="Classes" description="A home for curiosity, community, and a little bit of magic." action={<div className="classes-page-actions">{role === "admin" && <button className="button button-primary" onClick={onCreate}><Plus size={17} />Create class</button>}<div className="search-control"><Search size={16} /><input aria-label="Search classes" placeholder="Find a class…" value={search} onChange={(event) => setSearch(event.target.value)} /></div></div>} />
       {role === "admin" && <div className="management-filter"><button className={!showArchived ? "selected" : ""} onClick={() => setShowArchived(false)}>Active ({classes.length})</button><button className={showArchived ? "selected" : ""} onClick={() => setShowArchived(true)}>Archived ({archivedClasses.length})</button></div>}
       {loading ? <LoadingCards /> : visible.length === 0 ? <EmptyState icon={School} title={showArchived ? "No archived classes" : "No classes found"} text={role === "admin" ? "Create a class or adjust your search to get started." : "No classes match your search. Try another name or course."} /> : <div className="class-grid class-grid-all">{visible.map((item, index) => <article className="class-management-card" key={item._id}><ClassCard schoolClass={item} index={index} onOpen={() => onOpenClass(item)} />{role === "admin" && <div className="management-actions">{!showArchived && <button type="button" onClick={() => onEdit(item)}>Edit</button>}<button type="button" onClick={() => onStatusChange(item, showArchived ? "active" : "archived")}>{showArchived ? "Restore" : "Archive"}</button></div>}</article>)}</div>}
       {role === "admin" && <div className="inline-hint"><span className="hint-icon"><Users size={17} /></span><span><strong>Quick enrollment</strong><small>Add an existing student to one of your classes.</small></span><button className="text-button" onClick={onEnroll}>Enroll a student <ArrowRight size={15} /></button></div>}
@@ -1420,7 +1418,7 @@ function CoursesPage({ courses, archivedCourses, loading, role, onCreate, onEdit
   const visible = showArchived ? archivedCourses : courses;
   return (
     <>
-      <div className="page-heading"><div><p className="eyebrow">GROW AT YOUR OWN PACE</p><h2>Courses</h2><p className="muted">Every new idea opens another door.</p></div>{role === "admin" && <button className="button button-primary" onClick={onCreate}><Plus size={17} />New course</button>}</div>
+      <PageHeader variant="hero" eyebrow="GROW AT YOUR OWN PACE" title="Courses" description="Every new idea opens another door." action={role === "admin" && <button className="button button-primary" onClick={onCreate}><Plus size={17} />New course</button>} />
       {role === "admin" && <div className="management-filter"><button className={!showArchived ? "selected" : ""} onClick={() => setShowArchived(false)}>Active ({courses.length})</button><button className={showArchived ? "selected" : ""} onClick={() => setShowArchived(true)}>Archived ({archivedCourses.length})</button></div>}
       {loading ? <LoadingCards /> : visible.length === 0 ? <EmptyState icon={BookOpen} title={showArchived ? "No archived courses" : "Your course library is ready"} text={role === "admin" ? "Add your first course and start shaping the school curriculum." : "Courses connected to your classes will show up here."} action={role === "admin" && !showArchived ? <button className="button button-primary button-small" onClick={onCreate}><Plus size={15} />Create a course</button> : null} /> : (
         <div className="course-list"><CourseRows courses={visible} role={role} onEdit={onEdit} onStatusChange={(item) => onStatusChange(item, showArchived ? "active" : "archived")} showArchived={showArchived} /></div>
@@ -1475,7 +1473,7 @@ function PeoplePage({ role, data, loading, onCreate, onEdit, onStatusChange, onR
 
   return (
     <>
-      <div className="page-heading"><div><p className="eyebrow">{role === "teacher" ? "YOUR CLASS COMMUNITY" : "YOUR SCHOOL COMMUNITY"}</p><h2>{role === "teacher" ? "My students" : "People"}</h2><p className="muted">{role === "teacher" ? "View the students in your classes." : "The people who make your school what it is."}</p></div>{role === "admin" && <button className="button button-primary" onClick={() => onCreate(kind === "students" ? "student" : "teacher")}><Plus size={17} />Add {kind === "students" ? "student" : "teacher"}</button>}</div>
+      <PageHeader variant="hero" eyebrow={role === "teacher" ? "YOUR CLASS COMMUNITY" : "YOUR SCHOOL COMMUNITY"} title={role === "teacher" ? "My students" : "People"} description={role === "teacher" ? "View the students in your classes." : "The people who make your school what it is."} action={role === "admin" && <button className="button button-primary" onClick={() => onCreate(kind === "students" ? "student" : "teacher")}><Plus size={17} />Add {kind === "students" ? "student" : "teacher"}</button>} />
       <div className="people-toolbar">
         <div className="people-filters">
           <div className="segmented"><button className={kind === "students" ? "active" : ""} onClick={() => { setKind("students"); setShowInactive(false); }}>Students <span>{data.students.length}</span></button>{role === "admin" && <button className={kind === "teachers" ? "active" : ""} onClick={() => { setKind("teachers"); setShowInactive(false); }}>Teachers <span>{data.teachers.length}</span></button>}</div>
@@ -1730,7 +1728,14 @@ function PlatformDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogo
       <main className="main-panel">
         <header className="topbar"><button className="icon-button menu-button" aria-label="Open navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)}><Menu size={20} /></button><div className="breadcrumbs"><span>Platform</span><span className="crumb-divider">/</span><strong>School management</strong></div><div className="topbar-right"><span className="platform-user-label"><span className="live-dot" />Platform access</span><span className="topbar-separator" /><Avatar user={auth.user} className="avatar avatar-soft" /></div></header>
         <div className="dashboard-content platform-content">
-          <div className="welcome-row"><div><p className="eyebrow">PLATFORM CONSOLE</p><h1>School management</h1><p className="muted welcome-subtitle">Manage school access and memberships from one place.</p></div><button className="button button-primary" onClick={() => setDialog(true)}><Plus size={17} />Create a school</button></div>
+          <PageHeader
+            variant="hero"
+            eyebrow="PLATFORM CONSOLE"
+            title="School management"
+            description="Manage school access and memberships from one place."
+            icon={Building2}
+            action={<button className="button button-primary" onClick={() => setDialog(true)}><Plus size={17} />Create a school</button>}
+          />
           {notice && <div className="notice-banner"><Check size={17} />{notice}<button aria-label="Dismiss notification" onClick={() => setNotice("")}><X size={16} /></button></div>}
           {error && <div className="error-banner" role="alert"><span>{error}</span><button className="button button-small" onClick={() => setRefreshKey((value) => value + 1)}>Retry</button></div>}
           <div className="platform-stats">

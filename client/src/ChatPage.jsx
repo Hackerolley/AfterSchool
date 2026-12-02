@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { CheckCheck, ChevronLeft, MessageCircle, Plus, Send, UserRound } from "lucide-react";
+import { CheckCheck, ChevronLeft, MessageCircle, Plus, Search, Send, UserRound } from "lucide-react";
 import { io } from "socket.io-client";
 import { apiGet, apiPost, SOCKET_URL } from "./api.js";
+import PageHeader from "./PageHeader.jsx";
 
 function displayName(user) {
   return [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "School member";
@@ -34,6 +35,7 @@ export default function ChatPage({ organizationId, userId, onComposerFocusChange
   const [activeConversation, setActiveConversation] = useState(null);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
+  const [conversationSearch, setConversationSearch] = useState("");
   const [showContacts, setShowContacts] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -47,6 +49,11 @@ export default function ChatPage({ organizationId, userId, onComposerFocusChange
   const localTypingRef = useRef(false);
   const localTypingTimerRef = useRef(null);
   const remoteTypingTimerRef = useRef(null);
+  const filteredConversations = conversations.filter((conversation) => (
+    `${displayName(conversation.participant?.user)} ${conversation.lastMessage?.content || ""}`
+      .toLowerCase()
+      .includes(conversationSearch.trim().toLowerCase())
+  ));
 
   useEffect(() => () => onComposerFocusChange(false), [onComposerFocusChange]);
 
@@ -69,6 +76,11 @@ export default function ChatPage({ organizationId, userId, onComposerFocusChange
         String(message.sender?.user?._id) !== String(userId) && !message.readAt
           ? { ...message, readAt }
           : message
+      )));
+      setConversations((current) => current.map((conversation) => (
+        String(conversation._id) === String(conversationId)
+          ? { ...conversation, unreadCount: 0 }
+          : conversation
       )));
     });
   }
@@ -285,16 +297,16 @@ export default function ChatPage({ organizationId, userId, onComposerFocusChange
 
   return (
     <section className={`chat-page ${activeConversation ? "chat-page-active" : ""}`}>
-      <header className="page-heading chat-page-heading">
-        <div>
-          <p className="eyebrow">STAY IN TOUCH</p>
-          <h2>Messages</h2>
-          <p className="muted">Talk with your school community in real time.</p>
-        </div>
-        <button className="button button-primary" type="button" onClick={() => setShowContacts((open) => !open)}>
+      <PageHeader
+        className="chat-page-heading"
+        variant="hero"
+        eyebrow="STAY IN TOUCH"
+        title="Messages"
+        description="Talk with your school community in real time."
+        action={<button className="button button-primary" type="button" onClick={() => setShowContacts((open) => !open)}>
           <Plus size={16} />Start chat
-        </button>
-      </header>
+        </button>}
+      />
       <div className={`chat-shell ${activeConversation ? "has-active-conversation" : ""}`}>
         <aside className="chat-sidebar" aria-label="Conversations and contacts">
           {showContacts && (
@@ -321,6 +333,15 @@ export default function ChatPage({ organizationId, userId, onComposerFocusChange
               {connected ? "Live" : "Reconnecting"}
             </span>
           </div>
+          <label className="chat-search-control">
+            <Search size={16} aria-hidden="true" />
+            <input
+              aria-label="Search conversations"
+              placeholder="Search conversations"
+              value={conversationSearch}
+              onChange={(event) => setConversationSearch(event.target.value)}
+            />
+          </label>
           {loading ? <p className="chat-empty-copy">Loading conversations…</p>
             : conversations.length === 0 ? (
               <div className="chat-list-empty">
@@ -331,7 +352,9 @@ export default function ChatPage({ organizationId, userId, onComposerFocusChange
                   <Plus size={15} />Start a chat
                 </button>
               </div>
-            ) : conversations.map((conversation) => (
+            ) : filteredConversations.length === 0 ? (
+              <p className="chat-empty-copy">{conversationSearch.trim() ? "No conversations match your search." : "No conversations yet."}</p>
+            ) : filteredConversations.map((conversation) => (
               <button
                 className={`chat-conversation-row ${activeConversation?._id === conversation._id ? "is-selected" : ""}`}
                 key={conversation._id}
@@ -344,9 +367,12 @@ export default function ChatPage({ organizationId, userId, onComposerFocusChange
                   <strong>{displayName(conversation.participant?.user)}</strong>
                   <small>{conversation.lastMessage?.content || roleName(conversation.participant?.role)}</small>
                 </span>
-                {conversation.lastMessage?.createdAt && (
-                  <time>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(conversation.lastMessage.createdAt))}</time>
-                )}
+                <span className="chat-conversation-meta">
+                  {conversation.lastMessage?.createdAt && (
+                    <time>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(conversation.lastMessage.createdAt))}</time>
+                  )}
+                  {conversation.unreadCount > 0 && <span className="chat-unread-badge" aria-label={`${conversation.unreadCount} unread messages`}>{conversation.unreadCount > 9 ? "9+" : conversation.unreadCount}</span>}
+                </span>
               </button>
             ))}
         </aside>

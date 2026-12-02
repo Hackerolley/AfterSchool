@@ -13,6 +13,7 @@ import {
   Youtube,
 } from "lucide-react";
 import { apiGet, apiPatch, apiPostForm, assignmentFileUrl } from "./api.js";
+import PageHeader from "./PageHeader.jsx";
 
 const contentLabels = {
   text: "Text assignment",
@@ -197,18 +198,17 @@ export default function AssignmentPage({
 
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">{role === "teacher" ? "CLASSROOM WORK" : "YOUR LEARNING SPACE"}</p>
-          <h2>Assignments</h2>
-          <p className="muted">{role === "teacher" ? "Create work for your classes and review student submissions." : "Open an assignment, review the resources, and submit your work."}</p>
-        </div>
-        {role === "teacher" && (
+      <PageHeader
+        variant="hero"
+        eyebrow={role === "teacher" ? "CLASSROOM WORK" : "YOUR LEARNING SPACE"}
+        title="Assignments"
+        description={role === "teacher" ? "Create work for your classes and review student submissions." : "Open an assignment, review the resources, and submit your work."}
+        action={role === "teacher" && (
           <button className="button button-primary" onClick={() => { setError(""); setShowCreate(true); }}>
             <Plus size={17} />New assignment
           </button>
         )}
-      </div>
+      />
 
       {error && !selected && !showCreate && <div className="error-banner" role="alert">{error}</div>}
       {loading ? <div className="assignment-skeleton" aria-label="Loading assignments" /> : assignments.length === 0 ? (

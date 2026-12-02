@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowDownToLine, ArrowUpRight, BookOpen, ExternalLink, FileText, Plus, Trash2, Video, X, Youtube } from "lucide-react";
 import { apiDelete, apiPatchForm, apiPostForm, libraryEbookUrl } from "./api.js";
+import PageHeader from "./PageHeader.jsx";
 
 function youtubeId(url) {
   try {
@@ -76,10 +77,13 @@ export default function LibraryPage({ role, items, loading, organizationId, onRe
 
   return (
     <>
-      <div className="page-heading">
-        <div><p className="eyebrow">READ, WATCH, DISCOVER</p><h2>Library</h2><p className="muted">Ebooks and videos selected for your school community.</p></div>
-        {role === "admin" && <button className="button button-primary" onClick={() => openEditor()}><Plus size={17} />Add to library</button>}
-      </div>
+      <PageHeader
+        variant="hero"
+        eyebrow="READ, WATCH, DISCOVER"
+        title="Library"
+        description="Ebooks and videos selected for your school community."
+        action={role === "admin" && <button className="button button-primary" onClick={() => openEditor()}><Plus size={17} />Add to library</button>}
+      />
       {error && !editing && <div className="error-banner" role="alert">{error}</div>}
       {loading ? <div className="assignment-skeleton" aria-label="Loading library" /> : items.length === 0 ? (
         <div className="empty-state">
