@@ -9,7 +9,7 @@ import { updateStudentSchema, updateTeacherSchema } from "./user.validator.js";
 import { HttpError } from "../../utils/http-error.js";
 import { paginationResult } from "../../utils/pagination.js";
 
-const publicUserFields = "firstName lastName email status";
+const publicUserFields = "firstName lastName email status avatarUrl";
 
 export async function createUser(req, res) {
   const created = await createOrganizationUser(req.organization._id, req.body);

@@ -13,11 +13,14 @@ import {
   ChevronRight,
   ChevronDown,
   ClipboardList,
+  FileText,
+  Eye,
   GraduationCap,
   LayoutDashboard,
   LogOut,
   Menu,
   MessageCircle,
+  MoreHorizontal,
   Moon,
   PauseCircle,
   Pencil,
@@ -71,6 +74,7 @@ const navigation = [
   { id: "courses", label: "Courses", icon: BookOpen },
   { id: "people", label: "People", icon: Users, adminOnly: true },
   { id: "messages", label: "Messages", icon: MessageCircle },
+  { id: "reports", label: "Reports", icon: FileText },
   { id: "assignments", label: "Assignments", icon: ClipboardList, roleOnly: ["teacher", "student"] },
   { id: "library", label: "Library", icon: BookOpen },
   { id: "quran", label: "Quran Learning", icon: BookOpen, roleOnly: ["student"] },
@@ -512,6 +516,9 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
           ? { ...item, label: "My students" }
           : item
     ));
+  const mobileQuickActions = availableNavigation.filter(({ id }) => (
+    ["messages", "classes", "assignments", "reports"].includes(id)
+  ));
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
     return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -723,7 +730,7 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
     refresh();
   }
 
-  const openClass = (schoolClass) => setDetails({ type: "class", item: schoolClass });
+  const openClass = (schoolClass, initialTab = "resources") => setDetails({ type: "class", item: schoolClass, initialTab });
   const openPerson = (type, personRecord) => setDetails({ type, item: personRecord });
   const configureTimetable = (classId) => {
     setDialogClassId(classId || data.classes[0]?._id || "");
@@ -808,7 +815,7 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
           </div>
         </header>
 
-        <div className="dashboard-content">
+        <div className={`dashboard-content ${activePage === "messages" ? "dashboard-content-chat" : ""}`}>
           {activePage === "overview" && <div className="welcome-row welcome-row-overview">
             <div className="welcome-identity">
               <span className="welcome-avatar">{initials(person)}</span>
@@ -828,12 +835,28 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
           {activePage === "courses" && <CoursesPage courses={data.courses} archivedCourses={data.archivedCourses} loading={loading} role={role} onCreate={() => setDialog("course")} onEdit={(item) => openEditDialog("course", item)} onStatusChange={(item, status) => updateStatus("course", item, status)} />}
           {activePage === "people" && <PeoplePage role={role} data={data} loading={loading} onCreate={(type) => setDialog(type)} onEdit={openEditDialog} onStatusChange={updatePersonStatus} onResetPassword={setPasswordResetPerson} onOpenPerson={openPerson} search={search} setSearch={setSearch} />}
           {activePage === "messages" && <ChatPage organizationId={orgId} userId={person.id} />}
+          {activePage === "reports" && <ReportsPage classes={data.classes} loading={loading} role={role} onOpenClass={(schoolClass) => openClass(schoolClass, "progress")} />}
           {activePage === "assignments" && <AssignmentPage role={role} assignments={data.assignments} classes={data.classes} loading={loading} organizationId={orgId} onRefresh={refresh} selectedAssignmentId={pendingAssignmentId} onAssignmentOpened={() => setPendingAssignmentId("")} />}
           {activePage === "library" && <LibraryPage role={role} items={data.library} loading={loading} organizationId={orgId} onRefresh={refresh} />}
           {activePage === "quran" && <QuranPage organizationId={orgId} studentName={fullName(person)} />}
           <footer className="content-footer"><span>© {new Date().getFullYear()} Afterschool</span><span>School, in sync.</span></footer>
         </div>
       </main>
+
+      <nav className="mobile-quick-nav" aria-label="Quick navigation">
+        {mobileQuickActions.map(({ id, label, icon: Icon }) => (
+          <button
+            type="button"
+            className={activePage === id ? "is-active" : ""}
+            aria-current={activePage === id ? "page" : undefined}
+            key={id}
+            onClick={() => { setActivePage(id); setMobileNavOpen(false); }}
+          >
+            <Icon size={20} strokeWidth={1.9} />
+            <span>{id === "messages" ? "Chat" : label}</span>
+          </button>
+        ))}
+      </nav>
 
       {dialog && <ActionDialog key={`${dialog}-${dialogItem?._id || "new"}`} type={dialog} initialItem={dialogItem} initialClassId={dialogClassId} courses={data.courses.filter((item) => item.status === "active")} teachers={data.teachers} students={data.students} classes={data.classes} onClose={() => { setDialog(""); setDialogItem(null); }} onSubmit={submitCreate} />}
       {passwordResetPerson && <PasswordResetDialog
@@ -851,7 +874,7 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
       />}
       {attendanceDialog && <AttendanceDialog session={attendanceDialog} onClose={() => setAttendanceDialog(null)} onSubmit={saveAttendance} />}
       {details?.type === "class"
-        ? <ClassLearningDialog details={details} organizationId={orgId} role={role} onClose={() => setDetails(null)} />
+        ? <ClassLearningDialog key={`${details.item._id}-${details.initialTab}`} details={details} organizationId={orgId} role={role} onClose={() => setDetails(null)} />
         : details && <DetailsDialog details={details} organizationId={orgId} onClose={() => setDetails(null)} />}
       {settingsOpen && <SettingsDialog auth={auth} onAuthChange={onAuthChange} darkMode={darkMode} onToggleTheme={onToggleTheme} organizationId={orgId} onClose={() => setSettingsOpen(false)} />}
     </div>
@@ -904,6 +927,42 @@ function Overview({ role, data, loading, onNavigate, onEnroll, onOpenClass }) {
         <div className="panel quick-panel"><div><p className="eyebrow">QUICK ACCESS</p><h3>Pick up where you left off</h3></div><div className="quick-links"><button onClick={() => onNavigate("courses")}><span className="quick-icon peach"><BookOpen size={17} /></span><span><strong>Browse courses</strong><small>Find your learning path</small></span><ArrowRight size={16} /></button><button onClick={() => onNavigate("classes")}><span className="quick-icon green"><School size={17} /></span><span><strong>Explore classes</strong><small>See what's on your schedule</small></span><ArrowRight size={16} /></button></div></div>
       </div>
     </div>
+  );
+}
+
+function ReportsPage({ classes, loading, role, onOpenClass }) {
+  return (
+    <section className="reports-page">
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">STUDENT PROGRESS</p>
+          <h2>Monthly reports</h2>
+          <p className="muted">Choose a class to view or download its monthly progress reports.</p>
+        </div>
+      </div>
+      {loading ? <LoadingCards /> : classes.length ? (
+        <div className="reports-class-list">
+          {classes.map((schoolClass) => (
+            <article className="reports-class-card" key={schoolClass._id}>
+              <span className="reports-class-icon"><FileText size={20} /></span>
+              <div className="reports-class-copy">
+                <strong>{schoolClass.name}</strong>
+                <span>{schoolClass.course?.name || "Course"}{role !== "student" && ` · ${schoolClass.enrolledCount || 0} students`}</span>
+              </div>
+              <button className="button button-quiet button-small" type="button" onClick={() => onOpenClass(schoolClass)}>
+                {role === "student" ? "View report" : "Student reports"}<ArrowRight size={15} />
+              </button>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={FileText}
+          title="No class reports yet"
+          text={role === "student" ? "Your class reports will appear here when you are enrolled in a class." : "Create or join a class to start viewing monthly reports."}
+        />
+      )}
+    </section>
   );
 }
 
@@ -1360,6 +1419,15 @@ function CourseRows({ courses, role, onEdit, onStatusChange, showArchived }) {
 function PeoplePage({ role, data, loading, onCreate, onEdit, onStatusChange, onResetPassword, onOpenPerson, search, setSearch }) {
   const [kind, setKind] = useState("students");
   const [showInactive, setShowInactive] = useState(false);
+  const [actionPerson, setActionPerson] = useState(null);
+  useEffect(() => {
+    if (!actionPerson) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setActionPerson(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [actionPerson]);
   const entries = kind === "students"
     ? showInactive ? data.inactiveStudents : data.students
     : showInactive ? data.inactiveTeachers : data.teachers;
@@ -1367,9 +1435,19 @@ function PeoplePage({ role, data, loading, onCreate, onEdit, onStatusChange, onR
     const text = `${entry.user?.firstName || ""} ${entry.user?.lastName || ""} ${entry.user?.email || ""}`.toLowerCase();
     return text.includes(search.toLowerCase());
   });
+
+  function runPersonAction(action) {
+    const selected = actionPerson;
+    setActionPerson(null);
+    if (!selected) return;
+    if (action === "edit") onEdit(kind === "students" ? "student" : "teacher", selected);
+    if (action === "password") onResetPassword(selected);
+    if (action === "status") onStatusChange(selected, showInactive ? "active" : "inactive");
+  }
+
   return (
     <>
-      <div className="page-heading"><div><p className="eyebrow">YOUR SCHOOL COMMUNITY</p><h2>{role === "teacher" ? "My students" : "People"}</h2><p className="muted">The people who make your school what it is.</p></div>{role === "admin" && <button className="button button-primary" onClick={() => onCreate(kind === "students" ? "student" : "teacher")}><Plus size={17} />Add {kind === "students" ? "student" : "teacher"}</button>}</div>
+      <div className="page-heading"><div><p className="eyebrow">{role === "teacher" ? "YOUR CLASS COMMUNITY" : "YOUR SCHOOL COMMUNITY"}</p><h2>{role === "teacher" ? "My students" : "People"}</h2><p className="muted">{role === "teacher" ? "View the students in your classes." : "The people who make your school what it is."}</p></div>{role === "admin" && <button className="button button-primary" onClick={() => onCreate(kind === "students" ? "student" : "teacher")}><Plus size={17} />Add {kind === "students" ? "student" : "teacher"}</button>}</div>
       <div className="people-toolbar">
         <div className="people-filters">
           <div className="segmented"><button className={kind === "students" ? "active" : ""} onClick={() => { setKind("students"); setShowInactive(false); }}>Students <span>{data.students.length}</span></button>{role === "admin" && <button className={kind === "teachers" ? "active" : ""} onClick={() => { setKind("teachers"); setShowInactive(false); }}>Teachers <span>{data.teachers.length}</span></button>}</div>
@@ -1378,8 +1456,36 @@ function PeoplePage({ role, data, loading, onCreate, onEdit, onStatusChange, onR
         <div className="search-control"><Search size={16} /><input aria-label="Search people" placeholder="Search by name or email" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       </div>
       {loading ? <LoadingCards /> : filtered.length === 0 ? <EmptyState icon={Users} title={showInactive ? `No inactive ${kind} to show` : `No ${kind} to show yet`} text={role === "admin" ? showInactive ? "Deactivated members will appear here and can be restored at any time." : `Add your first ${kind.slice(0, -1)} to grow your school community.` : "Your class community will appear here."} action={role === "admin" && !showInactive ? <button className="button button-primary button-small" onClick={() => onCreate(kind === "students" ? "student" : "teacher")}><Plus size={15} />Add {kind.slice(0, -1)}</button> : null} /> : (
-        <div className="people-list">{filtered.map((entry, index) => <article className="person-row" key={entry._id}><span className={`avatar person-avatar person-tone-${index % 5}`}>{initials(entry.user)}</span><span className="person-info"><strong>{fullName(entry.user)}</strong><small>{entry.user?.email}</small></span><span className="person-detail">{kind === "students" ? entry.profile?.studentNumber || "Student" : entry.profile?.specialization || "Teacher"}</span><span className={`status-pill ${entry.status}`}>{entry.status}</span><div className="people-row-actions">{!showInactive && <button type="button" onClick={() => onEdit(kind === "students" ? "student" : "teacher", entry)}>Edit</button>}{role === "admin" && <button type="button" onClick={() => onResetPassword(entry)}>Reset password</button>}<button type="button" onClick={() => onStatusChange(entry, showInactive ? "active" : "inactive")}>{showInactive ? "Reactivate" : "Deactivate"}</button><button className="icon-button person-action" aria-label={`View ${fullName(entry.user)} details`} onClick={() => onOpenPerson(kind === "students" ? "student" : "teacher", entry)}><ArrowUpRight size={17} /></button></div></article>)}</div>
+        <div className="people-list">{filtered.map((entry, index) => <article className={`person-row ${role === "teacher" ? "teacher-student-row" : ""}`} key={entry._id}>
+          <div className="person-primary">
+            <Avatar user={entry.user} className={`avatar person-avatar person-tone-${index % 5}`} />
+            <span className="person-info"><strong>{fullName(entry.user)}</strong><small>{entry.user?.email}</small></span>
+          </div>
+          <span className="person-detail">{kind === "students" ? entry.profile?.studentNumber || "Student" : entry.profile?.specialization || "Teacher"}</span>
+          <span className={`status-pill ${entry.status}`}>{entry.status}</span>
+          <div className="people-row-actions">
+            {role === "admin" && <button className="person-action-button" type="button" onClick={() => setActionPerson(entry)}><MoreHorizontal size={17} />Actions</button>}
+            <button className="person-action-button person-view-button" type="button" onClick={() => onOpenPerson(kind === "students" ? "student" : "teacher", entry)}><Eye size={16} />View</button>
+          </div>
+        </article>)}</div>
       )}
+      {actionPerson && <div className="modal-backdrop person-actions-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setActionPerson(null); }}>
+        <section className="modal person-actions-modal" role="dialog" aria-modal="true" aria-labelledby="person-actions-title">
+          <div className="modal-heading">
+            <div><p className="eyebrow">PEOPLE MANAGEMENT</p><h2 id="person-actions-title">Manage {fullName(actionPerson.user)}</h2><p>Choose an action for this account.</p></div>
+            <button className="icon-button modal-close" type="button" aria-label="Close actions" autoFocus onClick={() => setActionPerson(null)}><X size={19} /></button>
+          </div>
+          <div className="person-action-options">
+            {!showInactive && <button className="person-action-option" type="button" onClick={() => runPersonAction("edit")}><Pencil size={18} /><span><strong>Edit profile</strong><small>Update this member’s details</small></span><ChevronRight size={17} /></button>}
+            <button className="person-action-option" type="button" onClick={() => runPersonAction("password")}><ShieldCheck size={18} /><span><strong>Reset password</strong><small>Set a temporary sign-in password</small></span><ChevronRight size={17} /></button>
+            <button className={`person-action-option ${showInactive ? "" : "is-destructive"}`} type="button" onClick={() => runPersonAction("status")}>
+              {showInactive ? <PlayCircle size={18} /> : <PauseCircle size={18} />}
+              <span><strong>{showInactive ? "Reactivate account" : "Deactivate account"}</strong><small>{showInactive ? "Restore access to the school" : "Temporarily remove school access"}</small></span>
+              <ChevronRight size={17} />
+            </button>
+          </div>
+        </section>
+      </div>}
     </>
   );
 }
@@ -2210,7 +2316,7 @@ function getYouTubeEmbedUrl(value) {
 function ClassLearningDialog({ details, organizationId, role, onClose }) {
   const schoolClass = details.item;
   const canEdit = role === "admin" || role === "teacher";
-  const [tab, setTab] = useState("resources");
+  const [tab, setTab] = useState(details.initialTab || "resources");
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [learning, setLearning] = useState(null);
   const [loading, setLoading] = useState(true);

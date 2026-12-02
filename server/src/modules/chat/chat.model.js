@@ -54,6 +54,7 @@ const messageSchema = new mongoose.Schema(
       required: true,
     },
     content: { type: String, required: true, trim: true, maxlength: 2000 },
+    readAt: { type: Date },
   },
   { timestamps: true, strict: "throw" },
 );

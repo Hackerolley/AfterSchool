@@ -10,6 +10,11 @@ export const conversationIdSchema = z.object({
   conversationId: membershipId,
 }).strict();
 
+export const chatTypingSchema = z.object({
+  conversationId: membershipId,
+  isTyping: z.boolean(),
+}).strict();
+
 export const sendMessageSchema = z.object({
   conversationId: membershipId,
   content: z.string().trim().min(1).max(2000),

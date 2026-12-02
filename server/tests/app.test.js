@@ -46,6 +46,7 @@ import { createProgressReportPdf } from "../src/modules/classes/progress-report.
 import { createLibraryItemSchema } from "../src/modules/library/library.validator.js";
 import { updateProgressSchema } from "../src/modules/quran/quran.validator.js";
 import {
+  chatTypingSchema,
   conversationIdSchema,
   createConversationSchema,
   sendMessageSchema,
@@ -99,6 +100,14 @@ test("chat validation limits conversations to valid IDs and bounded non-empty me
   assert.equal(sendMessageSchema.safeParse({ conversationId: membershipId, content: "  hello  " }).success, true);
   assert.equal(sendMessageSchema.safeParse({ conversationId: membershipId, content: "   " }).success, false);
   assert.equal(sendMessageSchema.safeParse({ conversationId: membershipId, content: "x".repeat(2001) }).success, false);
+});
+
+test("chat typing status requires a valid conversation and boolean state", () => {
+  const conversationId = "507f1f77bcf86cd799439011";
+  assert.equal(chatTypingSchema.safeParse({ conversationId, isTyping: true }).success, true);
+  assert.equal(chatTypingSchema.safeParse({ conversationId, isTyping: false }).success, true);
+  assert.equal(chatTypingSchema.safeParse({ conversationId, isTyping: "true" }).success, false);
+  assert.equal(chatTypingSchema.safeParse({ conversationId: "invalid", isTyping: true }).success, false);
 });
 
 test("chat role pairs are restricted to admin-teacher and teacher-student", () => {

@@ -1,10 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, Plus, Send, UserRound } from "lucide-react";
+import { CheckCheck, ChevronLeft, MessageCircle, Plus, Send, UserRound } from "lucide-react";
 import { io } from "socket.io-client";
 import { apiGet, apiPost, SOCKET_URL } from "./api.js";
 
 function displayName(user) {
   return [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "School member";
+}
+
+function ChatAvatar({ user, className = "" }) {
+  const initials = displayName(user).split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  return (
+    <span className={`chat-avatar ${className}`}>
+      {user?.avatarUrl
+        ? <img src={user.avatarUrl} alt="" />
+        : initials || <UserRound size={17} />}
+    </span>
+  );
 }
 
 function roleName(role) {
@@ -28,10 +39,53 @@ export default function ChatPage({ organizationId, userId }) {
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
   const [connected, setConnected] = useState(false);
+  const [remoteTyping, setRemoteTyping] = useState(false);
   const [error, setError] = useState("");
   const socketRef = useRef(null);
   const activeConversationRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const localTypingRef = useRef(false);
+  const localTypingTimerRef = useRef(null);
+  const remoteTypingTimerRef = useRef(null);
+
+  function stopTyping(conversationId = activeConversationRef.current?._id) {
+    window.clearTimeout(localTypingTimerRef.current);
+    localTypingTimerRef.current = null;
+    if (localTypingRef.current && conversationId && socketRef.current?.connected) {
+      socketRef.current?.emit("chat:typing", { conversationId, isTyping: false });
+    }
+    localTypingRef.current = false;
+  }
+
+  function markConversationRead(conversationId) {
+    const socket = socketRef.current;
+    if (!socket?.connected) return;
+    socket.emit("chat:read", { conversationId }, (result) => {
+      if (!result?.success || String(activeConversationRef.current?._id) !== String(conversationId)) return;
+      const readAt = result.data?.readAt || new Date().toISOString();
+      setMessages((current) => current.map((message) => (
+        String(message.sender?.user?._id) !== String(userId) && !message.readAt
+          ? { ...message, readAt }
+          : message
+      )));
+    });
+  }
+
+  function updateDraft(value) {
+    setDraft(value);
+    const conversationId = activeConversationRef.current?._id;
+    const socket = socketRef.current;
+    if (!conversationId || !socket?.connected) return;
+    if (value.trim() && !localTypingRef.current) {
+      localTypingRef.current = true;
+      socket.emit("chat:typing", { conversationId, isTyping: true });
+    }
+    window.clearTimeout(localTypingTimerRef.current);
+    localTypingTimerRef.current = value.trim()
+      ? window.setTimeout(() => stopTyping(conversationId), 1000)
+      : null;
+    if (!value.trim()) stopTyping(conversationId);
+  }
 
   useEffect(() => {
     let active = true;
@@ -64,10 +118,21 @@ export default function ChatPage({ organizationId, userId }) {
     socketRef.current = socket;
     socket.on("connect", () => {
       setConnected(true);
+      setError((current) => current === "Live chat is unavailable. Check your connection and try again." ? "" : current);
       const current = activeConversationRef.current;
-      if (current) socket.emit("chat:join", { conversationId: current._id });
+      if (current) {
+        socket.emit("chat:join", { conversationId: current._id }, (result) => {
+          if (result?.success && String(activeConversationRef.current?._id) === String(current._id)) {
+            markConversationRead(current._id);
+          }
+        });
+      }
     });
-    socket.on("disconnect", () => setConnected(false));
+    socket.on("disconnect", () => {
+      stopTyping();
+      setConnected(false);
+      setRemoteTyping(false);
+    });
     socket.on("connect_error", () => {
       setConnected(false);
       setError("Live chat is unavailable. Check your connection and try again.");
@@ -75,6 +140,25 @@ export default function ChatPage({ organizationId, userId }) {
     socket.on("chat:message", (message) => {
       if (String(message.conversation) === String(activeConversationRef.current?._id)) {
         setMessages((current) => addMessage(current, message));
+        if (String(message.sender?.user?._id) !== String(userId)) {
+          markConversationRead(message.conversation);
+        }
+      }
+    });
+    socket.on("chat:read", ({ conversationId, readerUserId, readAt }) => {
+      if (String(conversationId) !== String(activeConversationRef.current?._id) || String(readerUserId) === String(userId)) return;
+      setMessages((current) => current.map((message) => (
+        String(message.sender?.user?._id) === String(userId) && !message.readAt
+          ? { ...message, readAt }
+          : message
+      )));
+    });
+    socket.on("chat:typing", ({ conversationId, senderUserId, isTyping }) => {
+      if (String(conversationId) !== String(activeConversationRef.current?._id) || String(senderUserId) === String(userId)) return;
+      setRemoteTyping(Boolean(isTyping));
+      window.clearTimeout(remoteTypingTimerRef.current);
+      if (isTyping) {
+        remoteTypingTimerRef.current = window.setTimeout(() => setRemoteTyping(false), 2500);
       }
     });
     socket.on("chat:updated", () => {
@@ -83,10 +167,12 @@ export default function ChatPage({ organizationId, userId }) {
         .catch((requestError) => setError(requestError.message));
     });
     return () => {
+      stopTyping(activeConversationRef.current?._id);
+      window.clearTimeout(remoteTypingTimerRef.current);
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [organizationId]);
+  }, [organizationId, userId]);
 
   useEffect(() => {
     if (!activeConversation) {
@@ -111,10 +197,21 @@ export default function ChatPage({ organizationId, userId }) {
     const socket = socketRef.current;
     if (socket?.connected) {
       socket.emit("chat:join", { conversationId: activeConversation._id }, (result) => {
-        if (!result?.success && active) setError(result?.message || "Unable to join this conversation.");
+        if (!result?.success && active) {
+          setError(result?.message || "Unable to join this conversation.");
+          return;
+        }
+        if (active && String(activeConversationRef.current?._id) === String(activeConversation._id)) {
+          markConversationRead(activeConversation._id);
+        }
       });
     }
-    return () => { active = false; };
+    return () => {
+      active = false;
+      stopTyping(activeConversation._id);
+      setRemoteTyping(false);
+      window.clearTimeout(remoteTypingTimerRef.current);
+    };
   }, [activeConversation, organizationId]);
 
   useEffect(() => {
@@ -126,6 +223,15 @@ export default function ChatPage({ organizationId, userId }) {
     setMessages([]);
     setActiveConversation(conversation);
     setShowContacts(false);
+    setRemoteTyping(false);
+  }
+
+  function showConversationList() {
+    stopTyping(activeConversationRef.current?._id);
+    activeConversationRef.current = null;
+    setActiveConversation(null);
+    setMessages([]);
+    setRemoteTyping(false);
   }
 
   async function startConversation(contact) {
@@ -154,6 +260,7 @@ export default function ChatPage({ organizationId, userId }) {
       setError("You’re offline. Reconnect before sending a message.");
       return;
     }
+    stopTyping(activeConversation._id);
     setSending(true);
     setError("");
     socket.timeout(10_000).emit("chat:message", {
@@ -175,7 +282,7 @@ export default function ChatPage({ organizationId, userId }) {
   }
 
   return (
-    <section className="chat-page">
+    <section className={`chat-page ${activeConversation ? "chat-page-active" : ""}`}>
       <header className="page-heading chat-page-heading">
         <div>
           <p className="eyebrow">STAY IN TOUCH</p>
@@ -183,14 +290,14 @@ export default function ChatPage({ organizationId, userId }) {
           <p className="muted">Talk with your school community in real time.</p>
         </div>
         <button className="button button-primary" type="button" onClick={() => setShowContacts((open) => !open)}>
-          <Plus size={16} />New conversation
+          <Plus size={16} />Start chat
         </button>
       </header>
-      <div className="chat-shell">
+      <div className={`chat-shell ${activeConversation ? "has-active-conversation" : ""}`}>
         <aside className="chat-sidebar" aria-label="Conversations and contacts">
           {showContacts && (
             <section className="chat-contact-picker">
-              <h3>Start a conversation</h3>
+              <h3>Start a chat</h3>
               {contacts.length === 0
                 ? <p className="chat-empty-copy">No chat contacts are available yet.</p>
                 : contacts.map((contact) => (
@@ -200,7 +307,7 @@ export default function ChatPage({ organizationId, userId }) {
                     type="button"
                     onClick={() => startConversation(contact)}
                   >
-                    <span className="chat-avatar"><UserRound size={17} /></span>
+                    <ChatAvatar user={contact.user} />
                     <span><strong>{displayName(contact.user)}</strong><small>{roleName(contact.role)}</small></span>
                   </button>
                 ))}
@@ -209,7 +316,7 @@ export default function ChatPage({ organizationId, userId }) {
           <div className="chat-list-heading">
             <h3>Recent conversations</h3>
             <span className={`chat-connection ${connected ? "is-connected" : ""}`}>
-              {connected ? "Live" : "Offline"}
+              {connected ? "Live" : "Reconnecting"}
             </span>
           </div>
           {loading ? <p className="chat-empty-copy">Loading conversations…</p>
@@ -217,7 +324,10 @@ export default function ChatPage({ organizationId, userId }) {
               <div className="chat-list-empty">
                 <MessageCircle size={23} />
                 <p>No conversations yet.</p>
-                <small>Start a chat with an available school contact.</small>
+                <small>Start a chat with someone in your school community.</small>
+                <button className="button button-primary button-small" type="button" onClick={() => setShowContacts(true)}>
+                  <Plus size={15} />Start a chat
+                </button>
               </div>
             ) : conversations.map((conversation) => (
               <button
@@ -225,8 +335,9 @@ export default function ChatPage({ organizationId, userId }) {
                 key={conversation._id}
                 type="button"
                 onClick={() => selectConversation(conversation)}
+                aria-current={activeConversation?._id === conversation._id ? "true" : undefined}
               >
-                <span className="chat-avatar"><UserRound size={17} /></span>
+                <ChatAvatar user={conversation.participant?.user} />
                 <span className="chat-conversation-copy">
                   <strong>{displayName(conversation.participant?.user)}</strong>
                   <small>{conversation.lastMessage?.content || roleName(conversation.participant?.role)}</small>
@@ -241,8 +352,17 @@ export default function ChatPage({ organizationId, userId }) {
           {activeConversation ? (
             <>
               <header className="chat-thread-header">
-                <span className="chat-avatar"><UserRound size={18} /></span>
-                <span><strong>{displayName(activeConversation.participant?.user)}</strong><small>{roleName(activeConversation.participant?.role)}</small></span>
+                <button className="chat-mobile-back" type="button" onClick={showConversationList} aria-label="Back to conversations">
+                  <ChevronLeft size={22} />
+                </button>
+                <ChatAvatar user={activeConversation.participant?.user} className="chat-thread-avatar" />
+                <span className="chat-thread-person">
+                  <strong>{displayName(activeConversation.participant?.user)}</strong>
+                  <small>{remoteTyping ? "Typing…" : roleName(activeConversation.participant?.role)}</small>
+                </span>
+                <span className={`chat-thread-connection ${connected ? "is-connected" : ""}`} aria-label={connected ? "Live connection" : "Reconnecting"}>
+                  <i />{connected ? "Live" : "Reconnecting"}
+                </span>
               </header>
               <div className="chat-messages" aria-live="polite">
                 {loadingMessages ? <p className="chat-empty-copy">Loading messages…</p>
@@ -257,10 +377,16 @@ export default function ChatPage({ organizationId, userId }) {
                     return (
                       <article className={`chat-message ${ownMessage ? "is-own-message" : ""}`} key={message._id}>
                         <p>{message.content}</p>
-                        <time>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(message.createdAt))}</time>
+                        <div className="chat-message-meta">
+                          <time>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(message.createdAt))}</time>
+                          {ownMessage && <span className={`chat-message-receipt ${message.readAt ? "is-read" : ""}`} title={message.readAt ? "Read" : "Sent"} aria-label={message.readAt ? "Read" : "Sent"}><CheckCheck size={14} /></span>}
+                        </div>
                       </article>
                     );
                   })}
+                {remoteTyping && <div className="chat-typing-indicator" role="status" aria-label={`${displayName(activeConversation.participant?.user)} is typing`}>
+                  <span><i /><i /><i /></span><small>Typing</small>
+                </div>}
                 <div ref={messagesEndRef} />
               </div>
               <form className="chat-composer" onSubmit={sendMessage}>
@@ -270,7 +396,7 @@ export default function ChatPage({ organizationId, userId }) {
                   maxLength={2000}
                   rows={1}
                   value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
+                  onChange={(event) => updateDraft(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && !event.shiftKey) {
                       event.preventDefault();
@@ -279,15 +405,18 @@ export default function ChatPage({ organizationId, userId }) {
                   }}
                 />
                 <button className="button button-primary" type="submit" disabled={!draft.trim() || sending || !connected} aria-label="Send message">
-                  <Send size={16} />Send
+                  <Send size={16} /><span>Send</span>
                 </button>
               </form>
             </>
           ) : (
             <div className="chat-thread-empty chat-thread-placeholder">
               <span className="chat-empty-icon"><MessageCircle size={23} /></span>
-              <strong>Your school conversations</strong>
-              <p>Choose a conversation or start a new one to send a message.</p>
+              <strong>Start a conversation</strong>
+              <p>Choose a person from your school community and send the first message.</p>
+              <button className="button button-primary button-small" type="button" onClick={() => setShowContacts(true)}>
+                <Plus size={15} />Start chat
+              </button>
             </div>
           )}
         </section>
