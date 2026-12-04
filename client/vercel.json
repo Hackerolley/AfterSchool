@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/socket.io/:path*",
+      "destination": "https://afterschool-k7up.onrender.com/socket.io/:path*"
+    },
+    {
       "source": "/api/v1/:path*",
       "destination": "https://afterschool-k7up.onrender.com/api/v1/:path*"
     }

@@ -35,7 +35,7 @@ const { CLIENT_ORIGINS, TRUST_PROXY, ...values } = parsed.data;
 export const config = Object.freeze({
   ...values,
   COOKIE_SAME_SITE: parsed.data.COOKIE_SAME_SITE
-    ?? (parsed.data.NODE_ENV === "production" ? "none" : "lax"),
+    ?? "lax",
   clientOrigins: CLIENT_ORIGINS.split(",").map((origin) => origin.trim()).filter(Boolean),
   trustProxy: TRUST_PROXY === "true" ? 1 : Number(TRUST_PROXY),
 });
