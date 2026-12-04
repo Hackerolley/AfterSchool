@@ -3,6 +3,7 @@ import { Course } from "../courses/course.model.js";
 import { Enrollment } from "../enrollments/enrollment.model.js";
 import { ClassAttendance } from "./class-attendance.model.js";
 import { SchoolClass } from "./class.model.js";
+import { findScheduleConflict } from "./class-schedule.js";
 import { User } from "../users/user.model.js";
 import { HttpError } from "../../utils/http-error.js";
 import { paginationResult } from "../../utils/pagination.js";
@@ -16,6 +17,60 @@ async function classMemberRecipients(organizationId, schoolClass, { includeTeach
     status: "active",
   }).distinct("student");
   return [...(includeTeacher && schoolClass.teacher ? [schoolClass.teacher] : []), ...students];
+}
+
+async function assertNoStudentScheduleConflict(organizationId, classId, timetable, studentIds) {
+  if (!timetable.length || !studentIds.length) return;
+
+  const enrollments = await Enrollment.find({
+    organization: organizationId,
+    student: { $in: studentIds },
+    class: { $ne: classId },
+    status: "active",
+  }).select("class").lean();
+  const classIds = [...new Set(enrollments.map(({ class: enrolledClass }) => enrolledClass.toString()))];
+  if (!classIds.length) return;
+
+  const otherClasses = await SchoolClass.find({
+    _id: { $in: classIds },
+    organization: organizationId,
+    status: "active",
+  }).select("name timetable").lean();
+  const conflictingClass = findScheduleConflict(timetable, otherClasses);
+  if (conflictingClass) {
+    throw new HttpError(
+      409,
+      `This timetable overlaps with ${conflictingClass} for one or more enrolled students.`,
+    );
+  }
+}
+
+async function assertNoTeacherScheduleConflict(organizationId, classId, timetable, teacherId) {
+  if (!timetable.length) return;
+
+  const filter = {
+    organization: organizationId,
+    status: "active",
+    teacher: teacherId,
+  };
+  if (classId) filter._id = { $ne: classId };
+  const otherClasses = await SchoolClass.find(filter).select("name timetable").lean();
+  const conflictingClass = findScheduleConflict(timetable, otherClasses);
+  if (conflictingClass) {
+    throw new HttpError(
+      409,
+      `This timetable overlaps with ${conflictingClass} for the assigned teacher.`,
+    );
+  }
+}
+
+async function assertClassStudentsHaveNoScheduleConflict(organizationId, schoolClass, timetable) {
+  const studentIds = await Enrollment.find({
+    organization: organizationId,
+    class: schoolClass._id,
+    status: "active",
+  }).distinct("student");
+  await assertNoStudentScheduleConflict(organizationId, schoolClass._id, timetable, studentIds);
 }
 
 export async function listClassAttendance(req, res) {
@@ -157,6 +212,12 @@ export async function createClass(req, res) {
   ]);
   if (!course) throw new HttpError(400, "An active course in this organization is required");
   if (!teacher) throw new HttpError(400, "An active teacher in this organization is required");
+  await assertNoTeacherScheduleConflict(
+    req.organization._id,
+    null,
+    req.body.timetable,
+    teacher._id,
+  );
 
   const schoolClass = await SchoolClass.create({
     organization: req.organization._id,
@@ -170,12 +231,16 @@ export async function createClass(req, res) {
 }
 
 export async function updateClass(req, res) {
-  if (req.body.status === "active") {
-    const currentClass = await SchoolClass.findOne({
+  let currentClass;
+  if (req.body.status === "active" || req.body.teacherMembershipId !== undefined) {
+    currentClass = await SchoolClass.findOne({
       _id: req.params.classId,
       organization: req.organization._id,
-    }).select("course teacher");
+    }).select("_id course teacher timetable status");
     if (!currentClass) throw new HttpError(404, "Class not found");
+  }
+
+  if (req.body.status === "active") {
     const [course, teacher] = await Promise.all([
       Course.exists({ _id: currentClass.course, organization: req.organization._id, status: "active" }),
       Membership.exists({
@@ -215,6 +280,18 @@ export async function updateClass(req, res) {
     updates.teacher = teacher._id;
   }
 
+  const nextTeacherId = updates.teacher || currentClass?.teacher;
+  const willBeActive = req.body.status === "active"
+    || (req.body.status !== "archived" && currentClass?.status === "active");
+  if (willBeActive && (req.body.status === "active" || updates.teacher)) {
+    await assertNoTeacherScheduleConflict(
+      req.organization._id,
+      currentClass._id,
+      currentClass.timetable,
+      nextTeacherId,
+    );
+  }
+
   const schoolClass = await SchoolClass.findOneAndUpdate(
     { _id: req.params.classId, organization: req.organization._id },
     updates,
@@ -235,6 +312,24 @@ export async function archiveClass(req, res) {
 }
 
 export async function updateClassTimetable(req, res) {
+  const currentClass = await SchoolClass.findOne({
+    _id: req.params.classId,
+    organization: req.organization._id,
+    status: "active",
+  }).select("_id teacher");
+  if (!currentClass) throw new HttpError(404, "Active class not found");
+  await assertNoTeacherScheduleConflict(
+    req.organization._id,
+    currentClass._id,
+    req.body.timetable,
+    currentClass.teacher,
+  );
+  await assertClassStudentsHaveNoScheduleConflict(
+    req.organization._id,
+    currentClass,
+    req.body.timetable,
+  );
+
   const schoolClass = await SchoolClass.findOneAndUpdate(
     {
       _id: req.params.classId,
@@ -260,6 +355,25 @@ export async function updateClassTimetable(req, res) {
 }
 
 export async function requestClassTimetableChange(req, res) {
+  const currentClass = await SchoolClass.findOne({
+    _id: req.params.classId,
+    organization: req.organization._id,
+    teacher: req.membership._id,
+    status: "active",
+  }).select("_id teacher");
+  if (!currentClass) throw new HttpError(404, "Assigned active class not found");
+  await assertNoTeacherScheduleConflict(
+    req.organization._id,
+    currentClass._id,
+    req.body.timetable,
+    currentClass.teacher,
+  );
+  await assertClassStudentsHaveNoScheduleConflict(
+    req.organization._id,
+    currentClass,
+    req.body.timetable,
+  );
+
   const schoolClass = await SchoolClass.findOneAndUpdate(
     {
       _id: req.params.classId,
@@ -297,8 +411,19 @@ export async function approveClassTimetableChange(req, res) {
     organization: req.organization._id,
     status: "active",
     timetableRequestedAt: { $ne: null },
-  }).select("_id name teacher timetableRequestedBy").lean();
+  }).select("_id name teacher timetableRequestedBy pendingTimetable").lean();
   if (!requestedClass) throw new HttpError(404, "No pending timetable change for this class");
+  await assertNoTeacherScheduleConflict(
+    req.organization._id,
+    requestedClass._id,
+    requestedClass.pendingTimetable || [],
+    requestedClass.teacher,
+  );
+  await assertClassStudentsHaveNoScheduleConflict(
+    req.organization._id,
+    requestedClass,
+    requestedClass.pendingTimetable || [],
+  );
   const schoolClass = await SchoolClass.findOneAndUpdate(
     {
       _id: req.params.classId,
@@ -505,6 +630,13 @@ export async function enrollStudent(req, res) {
   ]);
   if (!schoolClass) throw new HttpError(404, "Active class not found");
   if (!student) throw new HttpError(400, "An active student in this organization is required");
+
+  await assertNoStudentScheduleConflict(
+    req.organization._id,
+    schoolClass._id,
+    schoolClass.timetable,
+    [student._id],
+  );
 
   const reserved = await SchoolClass.findOneAndUpdate(
     {

@@ -1012,12 +1012,19 @@ const weekDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 
 function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigure, onReview, onRecordAttendance }) {
   const [now, setNow] = useState(() => new Date());
+  const [activeSessionActions, setActiveSessionActions] = useState(null);
+  const currentMonth = dateTimeInZone(now, timeZone).date.slice(0, 7);
+  const currentMonthAttendance = attendance.filter((record) =>
+    typeof record.sessionDate === "string" && record.sessionDate.slice(0, 7) === currentMonth
+  );
   const [selectedDay, setSelectedDay] = useState(() => weekdayForDate(dateTimeInZone(new Date(), timeZone).date));
   const entries = classes.flatMap((schoolClass) => (schoolClass.timetable || []).map((slot) => ({
     ...slot,
     schoolClass,
   }))).sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime));
-  const dayEntries = entries.filter((entry) => entry.dayOfWeek === selectedDay);
+  const dayEntries = entries
+    .filter((entry) => entry.dayOfWeek === selectedDay)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
   const pendingClasses = classes.filter((schoolClass) => schoolClass.timetableRequestedAt);
   const attendanceByOccurrence = new Map(attendance.map((record) => [
     `${record.class?._id || record.class}:${record.sessionDate}:${record.startTime}`,
@@ -1049,7 +1056,7 @@ function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigu
               </div>
               {schoolClass.pendingTimetable?.length ? (
                 <ul className="timetable-request-preview">
-                  {schoolClass.pendingTimetable.map((slot, index) => <li key={`${slot.dayOfWeek}-${slot.startTime}-${index}`}>{weekDays[slot.dayOfWeek]} · {slot.startTime}–{slot.endTime}{slot.googleMeetLink && <> · <a href={slot.googleMeetLink} target="_blank" rel="noopener noreferrer">Google Meet</a></>}{slot.zoomLink && <> · <a href={slot.zoomLink} target="_blank" rel="noopener noreferrer">Zoom</a></>}</li>)}
+                  {schoolClass.pendingTimetable.map((slot, index) => <li key={`${slot.dayOfWeek}-${slot.startTime}-${index}`}>{weekDays[slot.dayOfWeek]} · {slot.startTime}–{slot.endTime}{slot.googleMeetLink && <> · <a href={slot.googleMeetLink} target="_blank" rel="noopener noreferrer" aria-label="Open online meeting"><Video size={14} /></a></>}{slot.zoomLink && <> · <a href={slot.zoomLink} target="_blank" rel="noopener noreferrer" aria-label="Open online meeting"><Video size={14} /></a></>}</li>)}
                 </ul>
               ) : <p className="timetable-request-empty">This request removes all scheduled sessions.</p>}
               <div className="timetable-request-actions">
@@ -1068,7 +1075,7 @@ function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigu
             : `${pendingClasses.length} timetable changes are waiting for admin approval.`}
         </div>
       )}
-      {role === "teacher" && entries.length > 0 && (
+      {entries.length > 0 && (
         <section className="timetable-day-view" aria-label="Choose timetable day">
           <div className="timetable-day-selector">
             {weekDays.map((day, index) => {
@@ -1095,26 +1102,26 @@ function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigu
         <EmptyState
           icon={CalendarDays}
           title="No classes scheduled yet"
-          text={role === "admin" ? "Set a weekly day, time, and Google Meet or Zoom link for a class to publish it here." : "Your teacher or school admin will add your class times here."}
+          text={role === "admin" ? "Set a weekly day, time, and online meeting link for a class to publish it here." : "Your teacher or school admin will add your class times here."}
           action={role === "admin" ? <button className="button button-primary button-small" onClick={onConfigure}><Plus size={15} />Set up timetable</button> : null}
         />
-      ) : role === "teacher" && dayEntries.length === 0 ? (
+      ) : dayEntries.length === 0 ? (
         <div className="timetable-day-empty">No classes are scheduled for {weekDays[selectedDay]}.</div>
       ) : (
         <div className="timetable-table-wrap">
           <table className={`timetable-table ${role === "teacher" ? "timetable-teacher-table" : ""}`}>
             <thead>
               <tr>
-                {role !== "teacher" && <th scope="col">Date</th>}
-                <th scope="col">{role === "teacher" ? "Time" : "Class time"}</th>
-                <th scope="col">Class</th>
-                <th scope="col">Attendance</th>
-                <th scope="col">Meeting</th>
-                <th scope="col">Actions</th>
+                {role !== "teacher" && <th className="timetable-day" scope="col">Date</th>}
+                <th className="timetable-time-cell" scope="col">Time</th>
+                <th className="timetable-class-cell" scope="col">Class</th>
+                <th className="timetable-status-cell" scope="col">Attendance</th>
+                <th className="timetable-meeting-cell" scope="col">Meeting</th>
+                <th className="timetable-actions-cell" scope="col">Action</th>
               </tr>
             </thead>
             <tbody>
-              {(role === "teacher" ? dayEntries : entries).map(({ schoolClass, dayOfWeek, startTime, endTime, googleMeetLink, zoomLink }, index) => (
+              {dayEntries.map(({ schoolClass, dayOfWeek, startTime, endTime, googleMeetLink, zoomLink }, index) => (
                 <TimetableSessionRow
                   key={`${schoolClass._id}-${dayOfWeek}-${startTime}-${index}`}
                   role={role}
@@ -1128,8 +1135,7 @@ function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigu
                   zoomLink={zoomLink}
                   now={now}
                   attendance={attendanceByOccurrence}
-                  onRecordAttendance={onRecordAttendance}
-                  onConfigure={onConfigure}
+                  onOpenActions={setActiveSessionActions}
                 />
               ))}
             </tbody>
@@ -1139,11 +1145,11 @@ function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigu
       {(role === "admin" || role === "teacher" || role === "student") && (
         <section className="attendance-history">
           <div className="section-row"><div><p className="eyebrow">SESSION RECORDS</p><h2>{role === "student" ? "My class attendance" : "Attendance history"}</h2></div></div>
-          {attendance.length === 0 ? (
+          {currentMonthAttendance.length === 0 ? (
             <p className="attendance-history-empty">{role === "student" ? "Your teachers' completed, missed, and rescheduled class sessions will appear here." : "Completed, missed, and rescheduled sessions will appear here."}</p>
           ) : (
             <div className="attendance-history-list">
-              {attendance.map((record) => (
+              {currentMonthAttendance.map((record) => (
                 <article className="attendance-history-row" key={record._id}>
                   <div className="attendance-history-date">
                     <strong>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(`${record.sessionDate}T00:00:00`))}</strong>
@@ -1165,6 +1171,23 @@ function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigu
             </div>
           )}
         </section>
+      )}
+      {activeSessionActions && (
+        <TimetableActionsDialog
+          role={role}
+          item={activeSessionActions}
+          onClose={() => setActiveSessionActions(null)}
+          onConfigure={() => {
+            const { schoolClass } = activeSessionActions;
+            setActiveSessionActions(null);
+            onConfigure(schoolClass._id);
+          }}
+          onRecordAttendance={() => {
+            const { session } = activeSessionActions;
+            setActiveSessionActions(null);
+            onRecordAttendance(session);
+          }}
+        />
       )}
     </>
   );
@@ -1243,8 +1266,7 @@ function TimetableSessionRow({
   zoomLink,
   now,
   attendance,
-  onRecordAttendance,
-  onConfigure,
+  onOpenActions,
 }) {
   const sessionDate = attendanceSessionDate(
     dayOfWeek,
@@ -1263,36 +1285,89 @@ function TimetableSessionRow({
   return (
     <tr>
       {showDate && <td className="timetable-day"><time dateTime={sessionDate}>{sessionDateLabel}</time></td>}
-      <td className="timetable-time-cell"><Clock3 size={15} /><time>{startTime}</time><span>–</span><time>{endTime}</time></td>
+      <td className="timetable-time-cell"><Clock3 size={15} /><span className="timetable-time-range"><time>{startTime}</time><span>–</span><time>{endTime}</time></span></td>
       <td className="timetable-class-cell">
         <strong>{schoolClass.name}</strong>
         <span>{schoolClass.course?.name || "Class"}{schoolClass.teacher?.user ? ` · ${fullName(schoolClass.teacher.user)}` : ""}</span>
       </td>
-      <td>
+      <td className="timetable-status-cell">
         {record
           ? <span className={`attendance-status attendance-status-${record.status}`}>{record.status}</span>
           : <ClassCountdown dayOfWeek={dayOfWeek} startTime={startTime} endTime={endTime} />}
         {record?.status === "rescheduled" && record.rescheduledDate && <span className="attendance-rescheduled-to">Moved to {record.rescheduledDate} · {record.rescheduledStartTime}</span>}
       </td>
-      <td>{googleMeetLink || zoomLink ? (
+      <td className="timetable-meeting-cell">{googleMeetLink || zoomLink ? (
         <div className="timetable-meeting-links">
-          {googleMeetLink && <a className="button button-primary timetable-join" href={googleMeetLink} target="_blank" rel="noopener noreferrer" aria-label={`Join ${schoolClass.name} on Google Meet`}>
-            <Video size={16} />Google Meet
+          {googleMeetLink && <a className="button button-primary timetable-join" href={googleMeetLink} target="_blank" rel="noopener noreferrer" aria-label={`Open ${schoolClass.name} meeting`}>
+            <Video size={16} />
           </a>}
-          {zoomLink && <a className="button button-quiet timetable-join" href={zoomLink} target="_blank" rel="noopener noreferrer" aria-label={`Join ${schoolClass.name} on Zoom`}>
-            <Video size={16} />Zoom
+          {zoomLink && <a className="button button-quiet timetable-join" href={zoomLink} target="_blank" rel="noopener noreferrer" aria-label={`Open ${schoolClass.name} meeting`}>
+            <Video size={16} />
           </a>}
         </div>
-      ) : <span className="timetable-pending">Meeting link not added</span>}</td>
-      <td>
-        {(role === "admin" || role === "teacher") && (
-          <div className="attendance-actions">
-            <button className="button button-quiet button-small" disabled={!sessionEnded || Boolean(record)} onClick={() => onRecordAttendance(session)}>{sessionEnded ? "Record attendance" : "Available after class ends"}</button>
-            <button className="text-button timetable-edit" onClick={() => onConfigure(schoolClass._id)}>{role === "teacher" ? "Request change" : "Edit schedule"}</button>
-          </div>
+      ) : <span className="timetable-pending">Not added</span>}</td>
+      <td className="timetable-actions-cell">
+        {role === "student" ? (
+          <a className="button button-primary timetable-join" href={googleMeetLink || zoomLink} target="_blank" rel="noopener noreferrer">
+            <Video size={15} />Join now
+          </a>
+        ) : (
+          <button
+            className="button button-quiet button-small timetable-actions-trigger"
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => onOpenActions({
+              schoolClass,
+              session,
+              sessionEnded,
+              hasRecord: Boolean(record),
+              googleMeetLink,
+              zoomLink,
+            })}
+          >
+            {role === "teacher" ? <><Video size={15} />Start class</> : <>Actions<MoreHorizontal size={16} /></>}
+          </button>
         )}
       </td>
     </tr>
+  );
+}
+
+function TimetableActionsDialog({ role, item, onClose, onConfigure, onRecordAttendance }) {
+  const meetings = [
+    item.googleMeetLink,
+    item.zoomLink,
+  ].filter(Boolean);
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="modal timetable-actions-dialog" role="dialog" aria-modal="true" aria-labelledby="timetable-actions-title">
+        <div className="modal-heading">
+          <div>
+            <p className="eyebrow">CLASS SESSION</p>
+            <h2 id="timetable-actions-title">{item.schoolClass.name}</h2>
+            <p>{item.session.startTime}–{item.session.endTime}</p>
+          </div>
+          <button className="icon-button modal-close" type="button" aria-label="Close session actions" onClick={onClose}><X size={19} /></button>
+        </div>
+        <div className="timetable-action-list">
+          {(role === "teacher" || role === "student") && meetings.map((url, index) => (
+            <a className="button button-primary" href={url} target="_blank" rel="noopener noreferrer" key={`${url}-${index}`}>
+              <Video size={16} />{role === "teacher" ? "Start class" : "Join now"}<ArrowUpRight size={15} />
+            </a>
+          ))}
+          {role === "teacher" && <button className="button button-quiet" type="button" onClick={onConfigure}><CalendarDays size={16} />Request change</button>}
+          {role === "admin" && <button className="button button-quiet" type="button" onClick={onConfigure}><Pencil size={16} />Edit schedule</button>}
+          {(role === "admin" || role === "teacher") && (
+            <button className="button button-quiet" type="button" disabled={!item.sessionEnded || item.hasRecord} onClick={onRecordAttendance}>
+              <ClipboardList size={16} />{item.hasRecord ? "Attendance recorded" : "Record attendance"}
+            </button>
+          )}
+          {meetings.length === 0 && <p className="timetable-action-note">No online meeting link has been added yet.</p>}
+          {!item.sessionEnded && (role === "admin" || role === "teacher") && <p className="timetable-action-note">Attendance can be recorded after the class ends.</p>}
+        </div>
+      </section>
+    </div>
   );
 }
 

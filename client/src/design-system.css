@@ -722,6 +722,8 @@ html[data-theme="dark"] .input-wrap { border-color: var(--line); color: var(--in
 
 @media (max-width: 650px) {
   .topbar {
+    position: relative;
+    top: auto;
     border-bottom-color: rgba(255,255,255,.16);
     background: linear-gradient(118deg, #0753b8 0%, #0878e8 62%, #278cf1 100%);
     box-shadow: none;
@@ -769,4 +771,154 @@ html[data-theme="dark"] .input-wrap { border-color: var(--line); color: var(--in
     background: rgba(255,255,255,.14);
   }
   html[data-theme="dark"] .account-menu-trigger > svg { color: #fff; }
+}
+
+@media (max-width: 650px) {
+  .timetable-table-wrap { overflow-x: hidden; }
+  .timetable-table,
+  .timetable-teacher-table { width: 100%; min-width: 0; table-layout: fixed; }
+  .timetable-table th,
+  .timetable-table td { padding: 10px 6px; }
+  .timetable-table .timetable-day,
+  .timetable-table .timetable-status-cell,
+  .timetable-table .timetable-meeting-cell { display: none; }
+  .timetable-table .timetable-time-cell { width: 29%; white-space: normal; }
+  .timetable-table .timetable-time-cell svg { display: none; }
+  .timetable-time-range { display: inline-flex; flex-direction: column; gap: 2px; color: var(--ink); font-size: 10px; font-weight: 600; }
+  .timetable-time-range > span { display: none; }
+  .timetable-table .timetable-class-cell { width: 43%; min-width: 0; }
+  .timetable-table .timetable-class-cell strong { overflow-wrap: anywhere; font-size: 11px; line-height: 1.35; }
+  .timetable-table .timetable-class-cell span { display: none; }
+  .timetable-table .timetable-actions-cell { width: 28%; }
+  .timetable-actions-cell .button { width: 100%; min-width: 0; min-height: 38px; gap: 4px; padding: 0 5px; font-size: 9px; white-space: nowrap; }
+  .timetable-actions-cell .button svg { flex: 0 0 auto; width: 14px; height: 14px; }
+}
+
+.timetable-actions-dialog { max-width: 440px; }
+.timetable-action-list { display: grid; gap: 9px; }
+.timetable-action-list .button { justify-content: flex-start; min-height: 46px; }
+.timetable-action-list .button svg:last-child { margin-left: auto; }
+.timetable-action-note { margin: 2px 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+
+@media (max-width: 850px) {
+  .topbar { position: relative; top: auto; z-index: 25; }
+  .sidebar.sidebar-open { z-index: 120; }
+  .mobile-overlay { z-index: 119; }
+}
+
+@media (max-width: 650px) {
+  .dashboard-content:not(.dashboard-content-chat) > .welcome-row-overview { margin: 0 -16px 18px; }
+  .dashboard-content:not(.dashboard-content-chat) > .page-header-hero { margin-top: 0; }
+}
+
+.modal-backdrop {
+  z-index: 140;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  background: rgba(8, 24, 45, .56);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.modal {
+  box-sizing: border-box;
+  width: min(100%, 680px);
+  min-width: 0;
+  max-height: min(90vh, 900px);
+  max-height: min(90dvh, 900px);
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 28px 90px rgba(9, 29, 55, .24), 0 5px 18px rgba(9, 29, 55, .09);
+}
+.action-dialog { width: min(100%, 760px); max-width: 100%; }
+.class-learning-modal { width: min(100%, 820px); }
+.assignment-modal { width: min(100%, 720px); }
+.modal-heading,
+.settings-heading,
+.class-learning-heading { min-width: 0; }
+.modal-heading h2,
+.settings-heading h2,
+.class-learning-heading h2 { overflow-wrap: anywhere; line-height: 1.2; }
+.modal-heading p:last-child,
+.settings-heading p:last-child,
+.class-learning-heading p:last-child { line-height: 1.55; }
+.modal-form,
+.settings-list,
+.class-learning-body { min-width: 0; }
+.modal-actions,
+.form-actions { flex-wrap: wrap; }
+.modal .form-field input,
+.modal .form-field select,
+.modal .form-field textarea,
+.modal .field input,
+.modal .field select,
+.modal .field textarea { min-width: 0; max-width: 100%; }
+html[data-theme="dark"] .modal-backdrop { background: rgba(2, 8, 18, .72); }
+html[data-theme="dark"] .modal { border-color: var(--line); background: var(--paper); }
+
+@media (max-width: 850px) {
+  .modal-backdrop {
+    place-items: center;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  .modal { width: min(100%, 700px); }
+  .action-dialog { width: min(100%, 760px); }
+}
+
+@media (max-width: 650px) {
+  .modal-backdrop {
+    place-items: end center;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  .modal-backdrop > .modal {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+    margin: 0;
+    padding: 20px;
+    border-radius: 24px 24px 18px 18px;
+    animation: mobile-modal-in .22s ease-out;
+  }
+  .modal-backdrop > .action-dialog {
+    overflow: hidden;
+  }
+  .modal .modal-heading,
+  .modal .settings-heading,
+  .modal .class-learning-heading {
+    gap: 12px;
+    padding-bottom: 15px;
+  }
+  .modal .modal-heading h2,
+  .modal .settings-heading h2,
+  .modal .class-learning-heading h2 { font-size: clamp(20px, 5.7vw, 25px); }
+  .modal .form-two,
+  .modal .class-resource-form .form-two,
+  .modal .class-progress-form .form-two { grid-template-columns: minmax(0, 1fr); }
+  .modal .modal-actions,
+  .modal .form-actions { flex-direction: column; align-items: stretch; gap: 9px; }
+  .modal .modal-actions > .button,
+  .modal .form-actions > .button { width: 100%; min-height: 46px; }
+  .modal .class-learning-body { padding: 12px 0; }
+  .modal .class-learning-tabs { overflow-x: auto; }
+  .modal .class-learning-tabs button { flex: 0 0 auto; min-height: 42px; }
+  .modal .attendance-register-heading { align-items: stretch; flex-direction: column; }
+  .modal .attendance-register-heading input { min-height: 44px; }
+  .modal .attendance-register-row { align-items: flex-start; font-size: 11px; }
+  .modal .attendance-register-row select { width: min(42%, 150px); min-height: 42px; }
+  .modal .ai-insights-columns { grid-template-columns: minmax(0, 1fr); }
+  .modal .settings-actions { align-items: stretch; }
+  .modal .settings-actions > .button { flex: 1 1 100%; min-height: 44px; }
+}
+
+@keyframes mobile-modal-in {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal { animation-duration: .01ms !important; }
 }
