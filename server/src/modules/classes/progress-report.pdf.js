@@ -7,7 +7,7 @@ const PAGE_WIDTH = 595.28;
 const PAGE_HEIGHT = 841.89;
 const PAGE_MARGIN = 36;
 const IMAGE_LIMIT = 5 * 1024 * 1024;
-const BRAND = Object.freeze({
+export const BRAND = Object.freeze({
   navy: "#0c2e67",
   blue: "#0876df",
   yellow: "#ffce3c",
@@ -21,7 +21,7 @@ const REPORT_FONTS = Object.freeze({
   displayExtraBold: fileURLToPath(new URL("../../../node_modules/@fontsource/manrope/files/manrope-latin-800-normal.woff", import.meta.url)),
 });
 
-function registerReportFonts(document) {
+export function registerReportFonts(document) {
   document.registerFont("DM Sans", REPORT_FONTS.body);
   document.registerFont("DM Sans Bold", REPORT_FONTS.bodyBold);
   document.registerFont("Manrope Bold", REPORT_FONTS.displayBold);
@@ -32,7 +32,7 @@ function percentage(value, total) {
   return total ? `${Math.round((value / total) * 100)}%` : "No sessions recorded";
 }
 
-function safePdfText(value) {
+export function safePdfText(value) {
   return String(value || "")
     .replace(/[^\x20-\x7e]/g, "?")
     .replace(/\s+/g, " ")
@@ -48,7 +48,7 @@ function mixColors(first, second, amount) {
   )).join("")}`;
 }
 
-async function loadReportImage(url, description) {
+export async function loadReportImage(url, description) {
   if (!url) return null;
 
   let imageUrl;
@@ -130,7 +130,7 @@ function drawStudentAvatar(document, x, y, size, gender, avatarBuffer, brandColo
     .stroke();
 }
 
-function drawMetricCard(document, x, y, width, label, value, brandDark, brandTint) {
+export function drawMetricCard(document, x, y, width, label, value, brandDark, brandTint) {
   const height = 72;
   document.roundedRect(x, y, width, height, 9).fillAndStroke("#ffffff", brandTint);
   document.roundedRect(x, y, width, 25, 9).fill(brandDark);
@@ -142,7 +142,7 @@ function drawMetricCard(document, x, y, width, label, value, brandDark, brandTin
     .text(safePdfText(value), x + 6, y + 36, { width: width - 12, align: "center", lineBreak: false });
 }
 
-function drawFooter(document, schoolName, brandDark) {
+export function drawFooter(document, schoolName, brandDark) {
   document.rect(0, PAGE_HEIGHT - 32, PAGE_WIDTH, 32).fill(brandDark);
   document.rect(0, PAGE_HEIGHT - 34, PAGE_WIDTH, 2).fill(BRAND.yellow);
   document.font("DM Sans").fontSize(8).fillColor("#ffffff")

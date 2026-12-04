@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Archive,
@@ -33,6 +33,7 @@ import {
   Sparkles,
   Users,
   Video,
+  Wallet,
   X,
   Sun,
   Trash2,
@@ -65,6 +66,7 @@ const THEME_KEY = "afterschool.theme";
 const roleNames = { admin: "School admin", teacher: "Teacher", student: "Student" };
 const schoolTypeLabels = { quran: "Quran school", western: "Western/academic", both: "Quran + Western" };
 const countryDisplayNames = new Intl.DisplayNames(["en"], { type: "region" });
+const FinancePage = lazy(() => import("./FinancePage.jsx"));
 const countryCodes = `AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW`;
 const residenceCountries = countryCodes.split(" ").map((code) => [code, countryDisplayNames.of(code)]);
 const countryNameByCode = new Map(residenceCountries.map(([code, name]) => [code, name]));
@@ -77,6 +79,7 @@ const navigation = [
   { id: "people", label: "People", icon: Users, adminOnly: true },
   { id: "messages", label: "Messages", icon: MessageCircle },
   { id: "reports", label: "Reports", icon: FileText },
+  { id: "finance", label: "Finance", icon: Wallet },
   { id: "assignments", label: "Assignments", icon: ClipboardList, roleOnly: ["teacher", "student"] },
   { id: "library", label: "Library", icon: BookOpen },
   { id: "quran", label: "Quran Learning", icon: BookOpen, roleOnly: ["student"] },
@@ -871,6 +874,7 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
           {activePage === "people" && <PeoplePage role={role} data={data} loading={loading} onCreate={(type) => setDialog(type)} onEdit={openEditDialog} onStatusChange={updatePersonStatus} onResetPassword={setPasswordResetPerson} onOpenPerson={openPerson} search={search} setSearch={setSearch} />}
           {activePage === "messages" && <ChatPage organizationId={orgId} userId={person.id} onComposerFocusChange={setChatComposerFocused} />}
           {activePage === "reports" && <ReportsPage classes={data.classes} loading={loading} role={role} onOpenClass={(schoolClass) => openClass(schoolClass, "progress")} />}
+          {activePage === "finance" && <Suspense fallback={<div className="finance-loading">Loading finance…</div>}><FinancePage role={role} organizationId={orgId} students={data.students} refreshKey={refreshKey} /></Suspense>}
           {activePage === "assignments" && <AssignmentPage role={role} assignments={data.assignments} classes={data.classes} loading={loading} organizationId={orgId} onRefresh={refresh} selectedAssignmentId={pendingAssignmentId} onAssignmentOpened={() => setPendingAssignmentId("")} />}
           {activePage === "library" && <LibraryPage role={role} items={data.library} loading={loading} organizationId={orgId} onRefresh={refresh} />}
           {activePage === "quran" && role === "student" && auth.school.schoolType !== "western" && <QuranPage organizationId={orgId} studentName={fullName(person)} />}

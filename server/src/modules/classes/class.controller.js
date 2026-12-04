@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { Membership } from "../memberships/membership.model.js";
 import { Course } from "../courses/course.model.js";
 import { Enrollment } from "../enrollments/enrollment.model.js";
@@ -9,6 +10,7 @@ import { HttpError } from "../../utils/http-error.js";
 import { paginationResult } from "../../utils/pagination.js";
 import { notifyMemberships } from "../notifications/notification.service.js";
 import { isLocalDateTimeAtOrBefore, weekdayForDate } from "../../utils/time-zone.js";
+import { creditCompletedSession } from "../finance/finance.service.js";
 
 async function classMemberRecipients(organizationId, schoolClass, { includeTeacher = true } = {}) {
   const students = await Enrollment.find({
@@ -166,13 +168,38 @@ export async function recordClassAttendance(req, res) {
 
   let attendance;
   try {
-    [attendance] = await ClassAttendance.create([{
-      organization: req.organization._id,
-      class: schoolClass._id,
-      sessionDate: session.sessionDate,
-      startTime: session.startTime,
-      ...update,
-    }]);
+    if (action === "completed") {
+      const transactionSession = await mongoose.startSession();
+      try {
+        await transactionSession.withTransaction(async () => {
+          [attendance] = await ClassAttendance.create([{
+            organization: req.organization._id,
+            class: schoolClass._id,
+            sessionDate: session.sessionDate,
+            startTime: session.startTime,
+            ...update,
+          }], { session: transactionSession });
+          await creditCompletedSession({
+            organizationId: req.organization._id,
+            teacherId: schoolClass.teacher,
+            attendance,
+            schoolClass,
+            recordedBy: req.membership._id,
+            session: transactionSession,
+          });
+        });
+      } finally {
+        await transactionSession.endSession();
+      }
+    } else {
+      [attendance] = await ClassAttendance.create([{
+        organization: req.organization._id,
+        class: schoolClass._id,
+        sessionDate: session.sessionDate,
+        startTime: session.startTime,
+        ...update,
+      }]);
+    }
   } catch (error) {
     if (error.code === 11000) {
       throw new HttpError(409, "Attendance has already been recorded for this class session");
