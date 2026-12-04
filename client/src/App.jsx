@@ -1013,10 +1013,14 @@ const weekDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigure, onReview, onRecordAttendance }) {
   const [now, setNow] = useState(() => new Date());
   const [activeSessionActions, setActiveSessionActions] = useState(null);
+  const [showAllAttendance, setShowAllAttendance] = useState(false);
   const currentMonth = dateTimeInZone(now, timeZone).date.slice(0, 7);
   const currentMonthAttendance = attendance.filter((record) =>
     typeof record.sessionDate === "string" && record.sessionDate.slice(0, 7) === currentMonth
   );
+  const visibleAttendance = showAllAttendance
+    ? currentMonthAttendance
+    : currentMonthAttendance.slice(0, 2);
   const [selectedDay, setSelectedDay] = useState(() => weekdayForDate(dateTimeInZone(new Date(), timeZone).date));
   const entries = classes.flatMap((schoolClass) => (schoolClass.timetable || []).map((slot) => ({
     ...slot,
@@ -1088,14 +1092,15 @@ function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigu
                   aria-pressed={selectedDay === index}
                   onClick={() => setSelectedDay(index)}
                 >
-                  <span>{day}</span><small>{classCount} {classCount === 1 ? "class" : "classes"}</small>
+                  <span className="timetable-day-label">
+                    {selectedDay === index && <CalendarDays size={19} aria-hidden="true" />}
+                    <strong>{day}</strong>
+                  </span>
+                  <small>{classCount} {classCount === 1 ? "class" : "classes"}</small>
                 </button>
               );
             })}
           </div>
-          <p className="timetable-day-summary">
-            {weekDays[selectedDay]} · {dayEntries.length} {dayEntries.length === 1 ? "class" : "classes"} scheduled
-          </p>
         </section>
       )}
       {loading ? <LoadingCards /> : entries.length === 0 ? (
@@ -1108,24 +1113,18 @@ function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigu
       ) : dayEntries.length === 0 ? (
         <div className="timetable-day-empty">No classes are scheduled for {weekDays[selectedDay]}.</div>
       ) : (
-        <div className="timetable-table-wrap">
+        <section className="timetable-sessions-panel" aria-label={`${weekDays[selectedDay]} classes`}>
+          <div className="timetable-day-summary">
+            <CalendarDays size={24} aria-hidden="true" />
+            <span><strong>{weekDays[selectedDay]}</strong> · {dayEntries.length} {dayEntries.length === 1 ? "class" : "classes"} scheduled</span>
+          </div>
+          <div className="timetable-table-wrap">
           <table className={`timetable-table ${role === "teacher" ? "timetable-teacher-table" : ""}`}>
-            <thead>
-              <tr>
-                {role !== "teacher" && <th className="timetable-day" scope="col">Date</th>}
-                <th className="timetable-time-cell" scope="col">Time</th>
-                <th className="timetable-class-cell" scope="col">Class</th>
-                <th className="timetable-status-cell" scope="col">Attendance</th>
-                <th className="timetable-meeting-cell" scope="col">Meeting</th>
-                <th className="timetable-actions-cell" scope="col">Action</th>
-              </tr>
-            </thead>
             <tbody>
               {dayEntries.map(({ schoolClass, dayOfWeek, startTime, endTime, googleMeetLink, zoomLink }, index) => (
                 <TimetableSessionRow
                   key={`${schoolClass._id}-${dayOfWeek}-${startTime}-${index}`}
                   role={role}
-                  showDate={role !== "teacher"}
                   timeZone={timeZone}
                   schoolClass={schoolClass}
                   dayOfWeek={dayOfWeek}
@@ -1140,34 +1139,66 @@ function TimetablePage({ role, classes, attendance, timeZone, loading, onConfigu
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </section>
       )}
       {(role === "admin" || role === "teacher" || role === "student") && (
         <section className="attendance-history">
-          <div className="section-row"><div><p className="eyebrow">SESSION RECORDS</p><h2>{role === "student" ? "My class attendance" : "Attendance history"}</h2></div></div>
+          <div className="attendance-history-header">
+            <div className="attendance-history-title">
+              <ClipboardList size={27} aria-hidden="true" />
+              <h2>{role === "student" ? "My class attendance" : "Attendance History"}</h2>
+            </div>
+            {currentMonthAttendance.length > 2 && (
+              <button
+                className="attendance-history-view-all"
+                type="button"
+                aria-expanded={showAllAttendance}
+                onClick={() => setShowAllAttendance((showing) => !showing)}
+              >
+                {showAllAttendance ? "Show less" : "View All"}
+                <span aria-hidden="true">{showAllAttendance ? "↑" : "→"}</span>
+              </button>
+            )}
+          </div>
           {currentMonthAttendance.length === 0 ? (
             <p className="attendance-history-empty">{role === "student" ? "Your teachers' completed, missed, and rescheduled class sessions will appear here." : "Completed, missed, and rescheduled sessions will appear here."}</p>
           ) : (
             <div className="attendance-history-list">
-              {currentMonthAttendance.map((record) => (
-                <article className="attendance-history-row" key={record._id}>
-                  <div className="attendance-history-date">
-                    <strong>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(`${record.sessionDate}T00:00:00`))}</strong>
-                    <span>{record.startTime}–{record.endTime}</span>
-                  </div>
-                  <div className="attendance-history-class">
-                    <strong>{record.class?.name || "Class"}</strong>
-                    <span>{record.markedBy?.user ? `Recorded by ${fullName(record.markedBy.user)}` : "Attendance recorded"}</span>
-                  </div>
-                  <span className={`attendance-status attendance-status-${record.status}`}>{record.status}</span>
-                  {record.status === "rescheduled" && record.rescheduledDate && (
-                    <span className="attendance-rescheduled-to">
-                      Moved to {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(`${record.rescheduledDate}T00:00:00`))}, {record.rescheduledStartTime}–{record.rescheduledEndTime}
-                    </span>
-                  )}
-                  {record.note && <p className="attendance-note">{record.note}</p>}
-                </article>
-              ))}
+              <table className="attendance-history-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Time</th>
+                    <th scope="col">Class</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleAttendance.map((record) => (
+                    <tr className="attendance-history-row" key={record._id}>
+                      <td className="attendance-history-date">
+                        <strong>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(`${record.sessionDate}T00:00:00`))}</strong>
+                        <span>{new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(new Date(`${record.sessionDate}T00:00:00`))}</span>
+                      </td>
+                      <td className="attendance-history-time">{record.startTime}–{record.endTime}</td>
+                      <td className="attendance-history-class">
+                        <strong>{record.class?.name || "Class"}</strong>
+                        <span>{record.markedBy?.user ? `Recorded by ${fullName(record.markedBy.user)}` : "Attendance recorded"}</span>
+                      </td>
+                      <td className="attendance-history-action">
+                        <span className={`attendance-status attendance-status-${record.status}`}>{record.status}</span>
+                        {record.status === "rescheduled" && record.rescheduledDate && (
+                          <span className="attendance-rescheduled-to">
+                            Moved to {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(`${record.rescheduledDate}T00:00:00`))}, {record.rescheduledStartTime}–{record.rescheduledEndTime}
+                          </span>
+                        )}
+                        {record.note && <span className="attendance-note">{record.note}</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </section>
@@ -1256,7 +1287,6 @@ function attendanceSessionDate(dayOfWeek, endTime, now, timeZone, attendance, cl
 
 function TimetableSessionRow({
   role,
-  showDate,
   timeZone,
   schoolClass,
   dayOfWeek,
@@ -1280,32 +1310,13 @@ function TimetableSessionRow({
   const record = attendance.get(`${schoolClass._id}:${sessionDate}:${startTime}`);
   const sessionEnded = sessionHasEnded(sessionDate, endTime, now, timeZone);
   const session = { classId: schoolClass._id, sessionDate, startTime, endTime };
-  const sessionDateLabel = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" })
-    .format(new Date(`${sessionDate}T00:00:00`));
   return (
     <tr>
-      {showDate && <td className="timetable-day"><time dateTime={sessionDate}>{sessionDateLabel}</time></td>}
       <td className="timetable-time-cell"><Clock3 size={15} /><span className="timetable-time-range"><time>{startTime}</time><span>–</span><time>{endTime}</time></span></td>
       <td className="timetable-class-cell">
         <strong>{schoolClass.name}</strong>
         <span>{schoolClass.course?.name || "Class"}{schoolClass.teacher?.user ? ` · ${fullName(schoolClass.teacher.user)}` : ""}</span>
       </td>
-      <td className="timetable-status-cell">
-        {record
-          ? <span className={`attendance-status attendance-status-${record.status}`}>{record.status}</span>
-          : <ClassCountdown dayOfWeek={dayOfWeek} startTime={startTime} endTime={endTime} />}
-        {record?.status === "rescheduled" && record.rescheduledDate && <span className="attendance-rescheduled-to">Moved to {record.rescheduledDate} · {record.rescheduledStartTime}</span>}
-      </td>
-      <td className="timetable-meeting-cell">{googleMeetLink || zoomLink ? (
-        <div className="timetable-meeting-links">
-          {googleMeetLink && <a className="button button-primary timetable-join" href={googleMeetLink} target="_blank" rel="noopener noreferrer" aria-label={`Open ${schoolClass.name} meeting`}>
-            <Video size={16} />
-          </a>}
-          {zoomLink && <a className="button button-quiet timetable-join" href={zoomLink} target="_blank" rel="noopener noreferrer" aria-label={`Open ${schoolClass.name} meeting`}>
-            <Video size={16} />
-          </a>}
-        </div>
-      ) : <span className="timetable-pending">Not added</span>}</td>
       <td className="timetable-actions-cell">
         {role === "student" ? (
           <a className="button button-primary timetable-join" href={googleMeetLink || zoomLink} target="_blank" rel="noopener noreferrer">
@@ -1369,43 +1380,6 @@ function TimetableActionsDialog({ role, item, onClose, onConfigure, onRecordAtte
       </section>
     </div>
   );
-}
-
-function nextClassStart(dayOfWeek, startTime, endTime, now) {
-  const [startHour, startMinute] = startTime.split(":").map(Number);
-  const [endHour, endMinute] = endTime.split(":").map(Number);
-  const daysUntilClass = (dayOfWeek - now.getDay() + 7) % 7;
-  const start = new Date(now);
-  start.setDate(start.getDate() + daysUntilClass);
-  start.setHours(startHour, startMinute, 0, 0);
-  const end = new Date(start);
-  end.setHours(endHour, endMinute, 0, 0);
-
-  if (now >= start && now < end) return { live: true, time: end };
-  if (now >= end) start.setDate(start.getDate() + 7);
-  return { live: false, time: start };
-}
-
-function ClassCountdown({ dayOfWeek, startTime, endTime }) {
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const interval = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(interval);
-  }, []);
-
-  const next = nextClassStart(dayOfWeek, startTime, endTime, now);
-  if (next.live) return <span className="class-countdown class-countdown-live">Class starts now</span>;
-
-  const totalSeconds = Math.max(0, Math.floor((next.time.getTime() - now.getTime()) / 1000));
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  const countdown = days
-    ? `${days}d ${String(hours).padStart(2, "0")}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`
-    : `${String(hours).padStart(2, "0")}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
-  return <span className="class-countdown">{countdown}</span>;
 }
 
 function AttendanceDialog({ session, onClose, onSubmit }) {

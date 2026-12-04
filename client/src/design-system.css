@@ -931,3 +931,247 @@ html[data-theme="dark"] .modal { border-color: var(--line); background: var(--pa
 @media (prefers-reduced-motion: reduce) {
   .modal { animation-duration: .01ms !important; }
 }
+
+.timetable-day-view { margin-top: 20px; }
+.timetable-day-selector { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.timetable-day-option {
+  min-height: 84px;
+  gap: 7px;
+  border-color: var(--line);
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 5px 16px rgba(32, 83, 142, .08);
+}
+.timetable-day-option > .timetable-day-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.timetable-day-label strong { font-size: 15px; font-weight: 650; }
+.timetable-day-label svg { flex: 0 0 auto; color: currentColor; }
+.timetable-day-option small { color: var(--muted); font-size: 12px; }
+.timetable-day-option.is-selected {
+  border-color: #1680ed;
+  color: #fff;
+  background: linear-gradient(135deg, #0874df, #1689f5);
+  box-shadow: 0 9px 22px rgba(8, 120, 232, .25);
+}
+.timetable-day-option.is-selected small { color: #e2f1ff; }
+.timetable-sessions-panel {
+  margin-top: 20px;
+  padding: 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+}
+.timetable-day-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 13px;
+  color: var(--ink);
+  font-size: 16px;
+}
+.timetable-day-summary svg { flex: 0 0 auto; color: var(--primary); }
+.timetable-day-summary strong { color: var(--primary-strong); }
+.timetable-table-wrap {
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: none;
+}
+.timetable-table,
+.timetable-teacher-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.timetable-table td {
+  padding: 14px 16px;
+  border-bottom-color: var(--line);
+  color: var(--ink);
+  font-size: 13px;
+}
+.timetable-table tbody tr:hover { background: var(--primary-soft); }
+.timetable-table .timetable-time-cell { width: 32%; color: var(--primary-strong); }
+.timetable-time-cell svg { width: 20px; height: 20px; margin-right: 10px; color: var(--primary); vertical-align: -5px; }
+.timetable-time-range {
+  display: inline-flex;
+  flex-direction: row;
+  gap: 5px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+.timetable-time-range > span { display: inline; }
+.timetable-table .timetable-class-cell { width: 40%; min-width: 0; }
+.timetable-table .timetable-class-cell strong { color: var(--ink); font-size: 15px; }
+.timetable-table .timetable-class-cell span { color: var(--muted); font-size: 11px; }
+.timetable-table .timetable-actions-cell { width: 28%; text-align: right; }
+.timetable-actions-cell .timetable-join,
+.timetable-actions-cell .timetable-actions-trigger {
+  min-height: 44px;
+  justify-content: center;
+  border: 0;
+  border-radius: 24px;
+  color: #fff;
+  background: linear-gradient(135deg, #0874df, #1689f5);
+  box-shadow: 0 5px 13px rgba(8, 120, 232, .2);
+  font-size: 12px;
+}
+.timetable-actions-cell .timetable-join:hover,
+.timetable-actions-cell .timetable-actions-trigger:hover { color: #fff; filter: brightness(1.05); }
+
+.attendance-history {
+  gap: 0;
+  margin-top: 28px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+}
+.attendance-history-header {
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 22px;
+  color: #fff;
+  background: linear-gradient(115deg, #0758bd, #087ce9 70%, #278cf1);
+}
+.attendance-history-title { display: flex; min-width: 0; align-items: center; gap: 14px; }
+.attendance-history-title svg { flex: 0 0 auto; }
+.attendance-history-title h2 { margin: 0; color: #fff; font-size: 22px; font-weight: 700; }
+.attendance-history-view-all {
+  display: inline-flex;
+  min-height: 42px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid rgba(255,255,255,.8);
+  border-radius: 24px;
+  color: #fff;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+.attendance-history-view-all:hover { background: rgba(255,255,255,.14); }
+.attendance-history-list { display: block; overflow: hidden; border: 0; border-radius: 0; }
+.attendance-history-table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; }
+.attendance-history-table th {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  background: #eaf3ff;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+}
+.attendance-history-table th:nth-child(1) { width: 24%; }
+.attendance-history-table th:nth-child(2) { width: 22%; }
+.attendance-history-table th:nth-child(3) { width: 28%; }
+.attendance-history-table th:nth-child(4) { width: 26%; }
+.attendance-history-row { display: table-row; border: 0; }
+.attendance-history-row > td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 12px;
+  text-align: left;
+  vertical-align: middle;
+}
+.attendance-history-table tbody tr:last-child > td { border-bottom: 0; }
+.attendance-history-date,
+.attendance-history-class { display: table-cell; }
+.attendance-history-date strong,
+.attendance-history-class strong,
+.attendance-history-date span,
+.attendance-history-class span { display: block; }
+.attendance-history-date strong,
+.attendance-history-class strong { color: var(--ink); font-size: 13px; }
+.attendance-history-date span,
+.attendance-history-class span { margin-top: 4px; color: var(--muted); font-size: 11px; }
+.attendance-history-time { white-space: nowrap; font-weight: 600; }
+.attendance-history-action { min-width: 0; }
+.attendance-history-action .attendance-status { max-width: 100%; }
+.attendance-history-action .attendance-rescheduled-to,
+.attendance-history-action .attendance-note {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.attendance-history-empty { margin: 0; border: 0; border-radius: 0; color: var(--muted); background: var(--paper); }
+html[data-theme="dark"] .timetable-day-option.is-selected { border-color: #1680ed; color: #fff; background: linear-gradient(135deg, #075fc2, #1478d2); }
+html[data-theme="dark"] .attendance-history-table th { background: #14365a; }
+html[data-theme="dark"] .timetable-sessions-panel,
+html[data-theme="dark"] .timetable-table-wrap,
+html[data-theme="dark"] .attendance-history { border-color: var(--line); background: var(--paper); }
+
+@media (max-width: 650px) {
+  .timetable-day-selector { gap: 7px; }
+  .timetable-day-option { min-height: 68px; padding: 7px 4px; border-radius: 16px; }
+  .timetable-day-label { gap: 4px; }
+  .timetable-day-label strong { font-size: 11px; }
+  .timetable-day-label svg { width: 15px; height: 15px; }
+  .timetable-day-option small { font-size: 9px; }
+  .timetable-sessions-panel { margin-top: 14px; padding: 10px; border-radius: 18px; }
+  .timetable-day-summary { gap: 8px; margin-bottom: 8px; font-size: 13px; }
+  .timetable-day-summary svg { width: 20px; height: 20px; }
+  .timetable-table-wrap { border-radius: 13px; }
+  .timetable-table td { padding: 12px 7px; }
+  .timetable-table .timetable-time-cell { width: 34%; white-space: nowrap; }
+  .timetable-time-cell svg { width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; }
+  .timetable-time-range { gap: 3px; font-size: 10px; }
+  .timetable-table .timetable-class-cell { width: 38%; }
+  .timetable-table .timetable-class-cell strong { font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
+  .timetable-table .timetable-class-cell span { display: none; }
+  .timetable-table .timetable-actions-cell { width: 28%; }
+  .timetable-actions-cell .timetable-join,
+  .timetable-actions-cell .timetable-actions-trigger { width: 100%; min-width: 0; min-height: 38px; gap: 4px; padding: 0 4px; font-size: 9px; }
+  .timetable-actions-cell .timetable-join svg,
+  .timetable-actions-cell .timetable-actions-trigger svg { width: 13px; height: 13px; }
+  .attendance-history { margin-top: 20px; border-radius: 18px; }
+  .attendance-history-header { min-height: 60px; gap: 8px; padding: 11px 12px; }
+  .attendance-history-title { gap: 8px; }
+  .attendance-history-title svg { width: 21px; height: 21px; }
+  .attendance-history-title h2 { font-size: 16px; }
+  .attendance-history-view-all { min-height: 36px; gap: 5px; padding: 0 9px; font-size: 10px; }
+  .attendance-history-table th { padding: 10px 6px; font-size: 9px; }
+  .attendance-history-table th:nth-child(1) { width: 25%; }
+  .attendance-history-table th:nth-child(2) { width: 23%; }
+  .attendance-history-table th:nth-child(3) { width: 25%; }
+  .attendance-history-table th:nth-child(4) { width: 27%; }
+  .attendance-history-row > td { padding: 10px 6px; font-size: 9px; overflow-wrap: anywhere; }
+  .attendance-history-date strong,
+  .attendance-history-class strong { font-size: 10px; }
+  .attendance-history-date span,
+  .attendance-history-class span { font-size: 8px; }
+  .attendance-history-time { white-space: normal; font-size: 9px; }
+  .attendance-history-action .attendance-status { padding: 4px 6px; font-size: 8px; }
+  .attendance-history-action .attendance-rescheduled-to,
+  .attendance-history-action .attendance-note { font-size: 8px; }
+}
+
+.topbar {
+  border-bottom: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 850px) {
+  .topbar { position: relative; top: auto; z-index: auto; }
+  .dashboard-content:not(.dashboard-content-chat) > .welcome-row-overview,
+  .dashboard-content:not(.dashboard-content-chat) > .page-header-hero { margin-top: 0; }
+}
