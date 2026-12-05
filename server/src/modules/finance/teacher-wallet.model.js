@@ -34,6 +34,7 @@ const teacherWalletTransactionSchema = new mongoose.Schema(
 );
 
 teacherWalletTransactionSchema.index({ organization: 1, teacher: 1, createdAt: -1 });
+teacherWalletTransactionSchema.index({ organization: 1, createdAt: -1, _id: -1 });
 teacherWalletTransactionSchema.index(
   { organization: 1, sourceAttendance: 1 },
   { unique: true, partialFilterExpression: { sourceAttendance: { $type: "objectId" } } },

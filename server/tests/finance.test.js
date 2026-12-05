@@ -17,6 +17,8 @@ import { TeacherWallet, TeacherWalletTransaction } from "../src/modules/finance/
 import {
   createInvoiceSchema,
   financeIdParamsSchema,
+  financeTransactionCursorSchema,
+  listFinanceTransactionsQuerySchema,
   updatePaymentSchema,
 } from "../src/modules/finance/finance.validator.js";
 
@@ -36,7 +38,10 @@ function makeApp() {
 }
 
 test("finance endpoints require an authenticated school member", async () => {
-  await request(makeApp()).get("/api/v1/finance/invoices").expect(401);
+  const app = makeApp();
+  await request(app).get("/api/v1/finance/invoices").expect(401);
+  await request(app).get("/api/v1/finance/dashboard").expect(401);
+  await request(app).get("/api/v1/finance/transactions").expect(401);
 });
 
 test("invoice currency follows student residence and money uses currency minor units", () => {
@@ -60,6 +65,12 @@ test("finance request schemas reject malformed identifiers and extra invoice fie
   assert.equal(createInvoiceSchema.safeParse(validInvoice).success, true);
   assert.equal(createInvoiceSchema.safeParse({ ...validInvoice, currency: "USD" }).success, false);
   assert.equal(financeIdParamsSchema.safeParse({ invoiceId: "not-an-id" }).success, false);
+  assert.equal(listFinanceTransactionsQuerySchema.safeParse({ limit: "50", cursor: "abc_DEF-123" }).success, true);
+  assert.equal(listFinanceTransactionsQuerySchema.safeParse({ cursor: "invalid cursor" }).success, false);
+  assert.equal(financeTransactionCursorSchema.safeParse({
+    createdAt: "2026-12-01T10:00:00.000Z",
+    id: "507f1f77bcf86cd799439011",
+  }).success, true);
   assert.equal(updatePaymentSchema.safeParse({ note: "Corrected reference" }).success, true);
   assert.equal(updatePaymentSchema.safeParse({}).success, false);
 });

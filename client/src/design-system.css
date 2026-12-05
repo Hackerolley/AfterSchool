@@ -1186,6 +1186,21 @@ html[data-theme="dark"] .attendance-history { border-color: var(--line); backgro
   background: var(--paper);
   box-shadow: var(--shadow-card);
 }
+.finance-revenue-panel {
+  min-width: 0;
+  padding: clamp(14px, 2vw, 22px);
+  border: 1px solid #c8def5;
+  border-radius: 17px;
+  background: linear-gradient(135deg, var(--paper), var(--primary-soft));
+  box-shadow: var(--shadow-card);
+}
+.finance-revenue-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; }
+.finance-revenue-card { display: grid; min-width: 0; gap: 5px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.finance-revenue-card span { color: var(--primary-strong); font-size: 9px; font-weight: 700; letter-spacing: .6px; }
+.finance-revenue-card strong { overflow-wrap: anywhere; color: var(--ink); font-size: clamp(18px, 2.5vw, 25px); letter-spacing: -.5px; }
+.finance-revenue-card small,
+.finance-revenue-empty { color: var(--muted); font-size: 9px; }
+.finance-revenue-empty { padding: 14px; }
 .finance-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 17px; }
 .finance-panel-heading h2 { margin: 0; color: var(--ink); font-size: 17px; font-weight: 650; letter-spacing: -.3px; }
 .finance-panel-heading p { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
@@ -1260,8 +1275,12 @@ html[data-theme="dark"] .attendance-history { border-color: var(--line); backgro
 .finance-wallet-overview strong { font-size: clamp(22px, 4vw, 30px); letter-spacing: -.7px; }
 .finance-wallet-overview small { color: #d7eaff; font-size: 9px; }
 .finance-transaction-salary_payout { color: #a44949; background: #fff0ef; }
+.finance-transaction-student_payment { color: #26734c; background: #e7f6ec; }
 .finance-credit { color: #26734c !important; font-weight: 700; }
 .finance-debit { color: #a44949 !important; font-weight: 700; }
+.finance-history-table { min-width: 720px; }
+.finance-history-table td { white-space: normal; }
+.finance-load-more { display: flex; justify-content: center; padding-top: 13px; }
 .finance-modal { color: var(--ink); background: var(--paper); }
 .finance-modal .modal-heading { border-color: var(--line); }
 .finance-modal .modal-heading h2 { color: var(--ink); }
@@ -1291,6 +1310,7 @@ html[data-theme="dark"] .finance-transaction-session_credit { color: #8de0ad; ba
 html[data-theme="dark"] .finance-status-unpaid,
 html[data-theme="dark"] .finance-status-overdue,
 html[data-theme="dark"] .finance-transaction-salary_payout { color: #ffaaaa; background: #472b33; }
+html[data-theme="dark"] .finance-transaction-student_payment { color: #8de0ad; background: #173c2c; }
 html[data-theme="dark"] .finance-status-partially_paid { color: #f5d276; background: #40391f; }
 
 @media (max-width: 760px) {
@@ -1304,6 +1324,7 @@ html[data-theme="dark"] .finance-status-partially_paid { color: #f5d276; backgro
 @media (max-width: 560px) {
   .finance-page { gap: 13px; }
   .finance-panel { padding: 13px; border-radius: 14px; }
+  .finance-revenue-panel { padding: 13px; border-radius: 14px; }
   .finance-panel-heading { gap: 8px; }
   .finance-panel-heading h2 { font-size: 15px; }
   .finance-panel-heading p { max-width: 34ch; font-size: 9px; }
@@ -1318,4 +1339,162 @@ html[data-theme="dark"] .finance-status-partially_paid { color: #f5d276; backgro
   .finance-invoice-summary strong { font-size: 10px; }
   .finance-modal .modal-actions { align-items: stretch; }
   .finance-modal .modal-actions .button { flex: 1 1 auto; }
+}
+
+:root {
+  --primary-gradient: linear-gradient(135deg, #0874df, #1689f5);
+  --primary-gradient-hover: linear-gradient(135deg, #0667c8, #0878e8);
+  --surface-hover: #f2f8ff;
+}
+
+.button {
+  min-height: 42px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.button-primary,
+.button-dark {
+  border-color: transparent;
+  color: #fff;
+  background: var(--primary-gradient);
+  box-shadow: 0 5px 14px rgba(8, 120, 232, .2);
+}
+.button-primary:hover:not(:disabled),
+.button-dark:hover:not(:disabled) {
+  color: #fff;
+  background: var(--primary-gradient-hover);
+  box-shadow: 0 7px 18px rgba(8, 120, 232, .26);
+}
+.button-quiet {
+  border-color: var(--line);
+  color: var(--ink);
+  background: var(--paper);
+}
+.button-quiet:hover:not(:disabled) {
+  border-color: #b7d8f6;
+  color: var(--primary-strong);
+  background: var(--surface-hover);
+}
+.button-small { min-height: 36px; border-radius: 10px; }
+.icon-button { border-radius: 10px; }
+.icon-button:hover { color: var(--primary-strong); background: var(--primary-soft); }
+.text-button,
+.quran-text-link { color: var(--primary-strong); }
+.text-button:hover,
+.quran-text-link:hover { color: var(--primary); }
+
+.segmented button.active,
+.management-filter button.selected,
+.finance-tabs button.is-active,
+.login-switch button.selected,
+.quran-shortcuts button.active,
+.quran-chip-list button:hover,
+.quran-icon-action.selected {
+  border-color: #b7d8f6;
+  color: var(--primary-strong);
+  background: var(--primary-soft);
+}
+.quran-mark-read,
+.quran-save-goal,
+.quran-chip-list button,
+.quran-settings-button {
+  border-color: var(--line);
+  color: var(--primary-strong);
+  background: var(--paper);
+}
+.quran-verse-navigation button,
+.quran-repeat-status,
+.quran-text-link { color: var(--primary-strong); }
+.quran-progress-ring { background: conic-gradient(var(--primary) var(--quran-progress), var(--line) 0); }
+.quran-progress-track i { background: var(--primary); }
+.quran-activity-icon,
+.quran-shortcuts button > svg { color: var(--primary); background: var(--primary-soft); }
+.quran-shortcuts button:nth-child(2) > svg,
+.quran-shortcuts button:nth-child(3) > svg,
+.quran-shortcuts button:nth-child(4) > svg { color: var(--primary); background: var(--primary-soft); }
+.settings-theme-icon { color: var(--primary-strong); background: var(--primary-soft); }
+.theme-switch.is-on { background: var(--primary); }
+.login-icon { border-color: var(--line); color: var(--primary); background: var(--primary-soft); }
+.login-switch { border-color: var(--line); background: var(--canvas); }
+.login-switch button.selected { color: var(--primary-strong); }
+.login-story {
+  background:
+    radial-gradient(ellipse at 70% 17%, rgba(120, 184, 245, .2), transparent 38%),
+    linear-gradient(145deg, #073b82, #0753b8 64%, #0878e8);
+}
+.login-story .brand-mark { background: var(--primary); }
+.login-story .brand-name span,
+.light-eyebrow { color: #d7eaff; }
+.story-content h1 em { color: #b9dcff; }
+.story-copy,
+.story-chip,
+.board-stats small,
+.story-foot { color: #d7eaff; }
+.login-page { background: var(--canvas); }
+.login-side { background: var(--canvas); }
+.login-box {
+  border-color: var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.login-heading h2 { color: var(--ink); }
+.input-wrap:focus-within,
+.plain-input:focus { border-color: #74afea; box-shadow: 0 0 0 3px rgba(8, 120, 232, .11); }
+
+.timetable-table th,
+.attendance-history-table th,
+.finance-table th {
+  border-bottom: 1px solid var(--line);
+  color: var(--primary-strong);
+  background: var(--primary-soft);
+}
+.timetable-table td,
+.attendance-history-table td,
+.finance-table td { border-color: var(--line); }
+.timetable-table tbody tr:hover,
+.attendance-history-table tbody tr:hover,
+.finance-table tbody tr:hover { background: var(--surface-hover); }
+
+html[data-theme="dark"] {
+  --primary-gradient: linear-gradient(135deg, #075fc2, #1680ed);
+  --primary-gradient-hover: linear-gradient(135deg, #0874df, #2793f6);
+  --surface-hover: #153659;
+}
+html[data-theme="dark"] .button-quiet,
+html[data-theme="dark"] .quran-settings-button,
+html[data-theme="dark"] .quran-mark-read,
+html[data-theme="dark"] .quran-save-goal,
+html[data-theme="dark"] .quran-chip-list button { border-color: var(--line); color: var(--ink); background: var(--paper); }
+html[data-theme="dark"] .segmented button.active,
+html[data-theme="dark"] .management-filter button.selected,
+html[data-theme="dark"] .finance-tabs button.is-active,
+html[data-theme="dark"] .login-switch button.selected,
+html[data-theme="dark"] .quran-shortcuts button.active,
+html[data-theme="dark"] .quran-chip-list button:hover,
+html[data-theme="dark"] .quran-icon-action.selected { border-color: #456487; color: #b9dcff; background: #153659; }
+html[data-theme="dark"] .login-switch { border-color: var(--line); background: var(--canvas); }
+html[data-theme="dark"] .login-side { background: var(--canvas); }
+html[data-theme="dark"] .timetable-table th,
+html[data-theme="dark"] .attendance-history-table th,
+html[data-theme="dark"] .finance-table th { color: #b9dcff; background: #14365a; }
+
+@media (max-width: 650px) {
+  .button { min-height: 44px; }
+  .button-small { min-height: 38px; }
+  .page-header-actions,
+  .finance-tabs,
+  .people-toolbar,
+  .people-status-filter { gap: 8px; }
+}
+
+@media (max-width: 850px) {
+  .sidebar,
+  .platform-layout .sidebar { width: min(300px, 82vw); }
+  .sidebar::before { height: 180px; }
+  .mobile-overlay { left: min(300px, 82vw); }
+  .platform-layout .mobile-overlay { left: min(300px, 82vw); }
+  .dashboard-layout:not(.platform-layout) .sidebar .nav-label { margin-top: 48px; }
 }

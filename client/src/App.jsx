@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity,
   Archive,
   ArrowRight,
   ArrowUpRight,
@@ -804,7 +803,6 @@ function SchoolDashboard({ auth, onAuthChange, darkMode, onToggleTheme, onLogout
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="term-card"><span className="term-badge"><Activity size={14} /> SCHOOL YEAR</span><strong>Learning in progress</strong><span>Small steps make big things.</span><div className="term-progress"><i /></div></div>
           <button className="nav-item settings-item" onClick={() => setSettingsOpen(true)}><Settings2 size={18} /><span>Settings</span></button>
           <div className="sidebar-user">
             <Avatar user={person} className="avatar avatar-dark" />

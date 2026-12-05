@@ -12,6 +12,16 @@ export const listInvoicesQuerySchema = z.object({
   studentId: objectIdSchema.optional(),
 }).strict();
 
+export const listFinanceTransactionsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  cursor: z.string().max(200).regex(/^[A-Za-z0-9_-]+$/).optional(),
+}).strict();
+
+export const financeTransactionCursorSchema = z.object({
+  createdAt: z.iso.datetime(),
+  id: objectIdSchema,
+}).strict();
+
 export const createInvoiceSchema = z.object({
   studentMembershipId: objectIdSchema,
   dueDate: dateSchema,

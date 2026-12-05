@@ -11,6 +11,9 @@ import { getStudentCurrency, moneyToMinorUnits } from "./finance-money.js";
 import { StudentInvoice } from "./student-invoice.model.js";
 import { StudentPayment } from "./student-payment.model.js";
 import { TeacherWallet, TeacherWalletTransaction } from "./teacher-wallet.model.js";
+import {
+  financeTransactionCursorSchema,
+} from "./finance.validator.js";
 
 function fullName(user) {
   return [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Student";
@@ -90,6 +93,144 @@ export async function listInvoices(req, res) {
       studentEmail: invoice.student?.user?.email || "",
     })),
     pagination: paginationResult(page, limit, total),
+  });
+}
+
+export async function getFinanceDashboard(req, res) {
+  const revenueByCurrency = await StudentPayment.aggregate([
+    { $match: { organization: req.organization._id } },
+    {
+      $group: {
+        _id: "$currency",
+        totalMinor: { $sum: "$amountMinor" },
+        paymentCount: { $sum: 1 },
+      },
+    },
+    { $sort: { _id: 1 } },
+  ]);
+  res.set("Cache-Control", "private, no-store");
+  res.json({
+    success: true,
+    data: {
+      revenueByCurrency: revenueByCurrency.map(({ _id, totalMinor, paymentCount }) => ({
+        currency: _id,
+        totalMinor,
+        paymentCount,
+      })),
+      paymentCount: revenueByCurrency.reduce((count, row) => count + row.paymentCount, 0),
+    },
+  });
+}
+
+function parseFinanceTransactionCursor(value) {
+  if (!value) return null;
+  let decoded;
+  try {
+    decoded = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+  } catch {
+    throw new HttpError(400, "The transaction history cursor is invalid.");
+  }
+  const parsed = financeTransactionCursorSchema.safeParse(decoded);
+  if (!parsed.success) throw new HttpError(400, "The transaction history cursor is invalid.");
+  return {
+    createdAt: new Date(parsed.data.createdAt),
+    id: new mongoose.Types.ObjectId(parsed.data.id),
+  };
+}
+
+function encodeFinanceTransactionCursor(transaction) {
+  return Buffer.from(JSON.stringify({
+    createdAt: transaction.createdAt.toISOString(),
+    id: transaction.id,
+  })).toString("base64url");
+}
+
+export async function listFinanceTransactions(req, res) {
+  const { limit, cursor: cursorValue } = req.validatedQuery;
+  const cursor = parseFinanceTransactionCursor(cursorValue);
+  const createFilter = () => {
+    const filter = { organization: req.organization._id };
+    if (cursor) {
+      filter.$or = [
+      { createdAt: { $lt: cursor.createdAt } },
+      { createdAt: cursor.createdAt, _id: { $lt: cursor.id } },
+      ];
+    }
+    return filter;
+  };
+
+  const [payments, walletTransactions] = await Promise.all([
+    StudentPayment.find(createFilter())
+      .populate({
+        path: "student",
+        select: "user",
+        populate: { path: "user", select: "firstName lastName" },
+      })
+      .populate("invoice", "invoiceNumber")
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit + 1)
+      .lean(),
+    TeacherWalletTransaction.find(createFilter())
+      .populate({
+        path: "teacher",
+        select: "user",
+        populate: { path: "user", select: "firstName lastName" },
+      })
+      .populate("schoolClass", "name")
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit + 1)
+      .lean(),
+  ]);
+
+  const transactions = [
+    ...payments.map((payment) => ({
+      id: payment._id.toString(),
+      type: "student_payment",
+      createdAt: payment.createdAt,
+      effectiveDate: payment.paidOn,
+      partyName: fullName(payment.student?.user),
+      description: payment.invoice?.invoiceNumber || "Student invoice payment",
+      method: payment.method,
+      reference: payment.reference,
+      amountMinor: payment.amountMinor,
+      currency: payment.currency,
+      direction: "income",
+    })),
+    ...walletTransactions.map((transaction) => ({
+      id: transaction._id.toString(),
+      type: transaction.type,
+      createdAt: transaction.createdAt,
+      effectiveDate: transaction.effectiveDate,
+      partyName: [transaction.teacher?.user?.firstName, transaction.teacher?.user?.lastName]
+        .filter(Boolean)
+        .join(" ") || "Teacher",
+      description: transaction.type === "session_credit"
+        ? `Completed session${transaction.schoolClass?.name ? ` · ${transaction.schoolClass.name}` : ""}`
+        : "Teacher salary payout",
+      method: transaction.method || "",
+      reference: transaction.reference,
+      amountMinor: transaction.amountMinor,
+      currency: transaction.currency,
+      direction: "expense",
+    })),
+  ].sort((first, second) => (
+    second.createdAt.getTime() - first.createdAt.getTime()
+    || (first.id === second.id ? 0 : first.id < second.id ? 1 : -1)
+  ));
+
+  const hasMore = transactions.length > limit;
+  const data = transactions.slice(0, limit);
+  res.set("Cache-Control", "private, no-store");
+  res.json({
+    success: true,
+    data,
+    pagination: {
+      limit,
+      hasMore,
+      nextCursor: hasMore && data.length > 0
+        ? encodeFinanceTransactionCursor(data[data.length - 1])
+        : null,
+    },
   });
 }
 

@@ -60,14 +60,19 @@ function FinanceModal({ title, description, onClose, children, wide = false }) {
 
 export default function FinancePage({ role, organizationId, students = [], refreshKey = 0 }) {
   const isAdmin = role === "admin";
-  const [tab, setTab] = useState(isAdmin ? "invoices" : "wallet");
+  const [tab, setTab] = useState(isAdmin ? "dashboard" : "wallet");
   const [invoices, setInvoices] = useState([]);
   const [wallet, setWallet] = useState({ currency: "NGN", balanceMinor: 0, ratePerSessionMinor: null });
   const [teacherWallets, setTeacherWallets] = useState([]);
   const [walletTransactions, setWalletTransactions] = useState([]);
+  const [dashboardSummary, setDashboardSummary] = useState({ revenueByCurrency: [], paymentCount: 0 });
+  const [financeTransactions, setFinanceTransactions] = useState([]);
+  const [nextTransactionCursor, setNextTransactionCursor] = useState("");
+  const [hasMoreFinanceTransactions, setHasMoreFinanceTransactions] = useState(false);
   const [selectedTeacher, setSelectedTeacher] = useState(null);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [transactionsLoading, setTransactionsLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -94,10 +99,18 @@ export default function FinancePage({ role, organizationId, students = [], refre
     let active = true;
     setLoading(true);
     setError("");
+    if (isAdmin) {
+      setTransactionsLoading(true);
+      setFinanceTransactions([]);
+      setNextTransactionCursor("");
+      setHasMoreFinanceTransactions(false);
+    }
     const requests = isAdmin
       ? [
         apiGet("/finance/invoices?limit=100", organizationId),
         apiGet("/finance/teacher-wallets", organizationId),
+        apiGet("/finance/dashboard", organizationId),
+        apiGet("/finance/transactions?limit=25", organizationId),
       ]
       : role === "student"
         ? [apiGet("/finance/invoices?limit=100", organizationId)]
@@ -108,6 +121,10 @@ export default function FinancePage({ role, organizationId, students = [], refre
         if (isAdmin) {
           setInvoices(responses[0].data || []);
           setTeacherWallets(responses[1].data || []);
+          setDashboardSummary(responses[2].data || { revenueByCurrency: [], paymentCount: 0 });
+          setFinanceTransactions(responses[3].data || []);
+          setNextTransactionCursor(responses[3].pagination?.nextCursor || "");
+          setHasMoreFinanceTransactions(Boolean(responses[3].pagination?.hasMore));
         } else if (role === "student") {
           setInvoices(responses[0].data || []);
         } else {
@@ -119,7 +136,10 @@ export default function FinancePage({ role, organizationId, students = [], refre
         if (active) setError(requestError.message);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setTransactionsLoading(false);
+        }
       });
     return () => { active = false; };
   }, [isAdmin, organizationId, refreshKey, reloadKey, role]);
@@ -128,6 +148,23 @@ export default function FinancePage({ role, organizationId, students = [], refre
     () => [...invoices].sort((first, second) => second.issueDate.localeCompare(first.issueDate)),
     [invoices],
   );
+
+  async function loadMoreFinanceTransactions() {
+    if (!hasMoreFinanceTransactions || !nextTransactionCursor || transactionsLoading) return;
+    setTransactionsLoading(true);
+    setError("");
+    const query = new URLSearchParams({ limit: "25", cursor: nextTransactionCursor });
+    try {
+      const response = await apiGet(`/finance/transactions?${query}`, organizationId);
+      setFinanceTransactions((current) => [...current, ...(response.data || [])]);
+      setNextTransactionCursor(response.pagination?.nextCursor || "");
+      setHasMoreFinanceTransactions(Boolean(response.pagination?.hasMore));
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setTransactionsLoading(false);
+    }
+  }
 
   function closeModal() {
     if (!busy) setModal("");
@@ -301,9 +338,47 @@ export default function FinancePage({ role, organizationId, students = [], refre
 
       {isAdmin && (
         <div className="finance-tabs" role="tablist" aria-label="Finance sections">
+          <button type="button" className={tab === "dashboard" ? "is-active" : ""} role="tab" aria-selected={tab === "dashboard"} onClick={() => setTab("dashboard")}><CircleDollarSign size={16} />Overview</button>
           <button type="button" className={tab === "invoices" ? "is-active" : ""} role="tab" aria-selected={tab === "invoices"} onClick={() => setTab("invoices")}><FileText size={16} />Student invoices</button>
           <button type="button" className={tab === "wallets" ? "is-active" : ""} role="tab" aria-selected={tab === "wallets"} onClick={() => setTab("wallets")}><Wallet size={16} />Teacher wallets</button>
         </div>
+      )}
+
+      {isAdmin && tab === "dashboard" && (
+        <>
+          <section className="finance-revenue-panel">
+            <div className="finance-panel-heading">
+              <div><h2>Total revenue received</h2><p>Student payments recorded to date, shown separately by currency.</p></div>
+              <span className="finance-count">{dashboardSummary.paymentCount} payments</span>
+            </div>
+            {loading ? <div className="finance-loading">Calculating revenue…</div> : dashboardSummary.revenueByCurrency.length === 0 ? (
+              <div className="finance-revenue-empty">Revenue totals will appear after the first student payment is recorded.</div>
+            ) : (
+              <div className="finance-revenue-grid">
+                {dashboardSummary.revenueByCurrency.map((entry) => (
+                  <article className="finance-revenue-card" key={entry.currency}>
+                    <span>{entry.currency}</span>
+                    <strong>{formatAmount(entry.totalMinor, entry.currency)}</strong>
+                    <small>{entry.paymentCount} recorded {entry.paymentCount === 1 ? "payment" : "payments"}</small>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+          <section className="finance-panel">
+            <div className="finance-panel-heading">
+              <div><h2>Transaction history</h2><p>Student payments, teacher session credits, and salary payouts.</p></div>
+              <span className="finance-count">{financeTransactions.length} shown</span>
+            </div>
+            <FinanceTransactions
+              transactions={financeTransactions}
+              loading={loading}
+              loadingMore={transactionsLoading}
+              hasMore={hasMoreFinanceTransactions}
+              onLoadMore={loadMoreFinanceTransactions}
+            />
+          </section>
+        </>
       )}
 
       {(isAdmin ? tab === "invoices" : role === "student") && (
@@ -504,5 +579,38 @@ function WalletTransactions({ transactions, loading = false }) {
         ))}</tbody>
       </table>
     </div>
+  );
+}
+
+function FinanceTransactions({ transactions, loading, loadingMore, hasMore, onLoadMore }) {
+  if (loading) return <div className="finance-loading">Loading transaction history…</div>;
+  if (transactions.length === 0) {
+    return <div className="finance-empty"><CreditCard size={25} /><strong>No transactions yet</strong><span>Student payments and teacher wallet activity will be recorded here.</span></div>;
+  }
+  const activityLabels = {
+    student_payment: "Student payment",
+    session_credit: "Teacher session credit",
+    salary_payout: "Teacher salary payout",
+  };
+  return (
+    <>
+      <div className="finance-table-wrap">
+        <table className="finance-table finance-history-table">
+          <thead><tr><th>Date</th><th>Activity</th><th>Student / teacher</th><th>Reference</th><th>Amount</th></tr></thead>
+          <tbody>{transactions.map((transaction) => (
+            <tr key={`${transaction.type}-${transaction.id}`}>
+              <td>{formatDate(transaction.effectiveDate)}<small>Recorded {formatDate(transaction.createdAt)}</small></td>
+              <td><span className={`finance-transaction-type finance-transaction-${transaction.type}`}>{activityLabels[transaction.type]}</span><small>{transaction.description}</small></td>
+              <td><strong>{transaction.partyName}</strong></td>
+              <td><strong>{transaction.reference || "—"}</strong><small>{transaction.method.replaceAll("_", " ")}</small></td>
+              <td className={transaction.direction === "income" ? "finance-credit" : "finance-debit"}>
+                {transaction.direction === "income" ? "+" : "−"}{formatAmount(transaction.amountMinor, transaction.currency)}
+              </td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      {hasMore && <div className="finance-load-more"><button className="button button-quiet button-small" type="button" disabled={loadingMore} onClick={onLoadMore}>{loadingMore ? "Loading…" : "Load older transactions"}</button></div>}
+    </>
   );
 }

@@ -7,9 +7,11 @@ import {
   createInvoicePayment,
   createSalaryPayout,
   downloadInvoice,
+  getFinanceDashboard,
   getInvoice,
   getTeacherWallet,
   listInvoices,
+  listFinanceTransactions,
   listTeacherWalletTransactions,
   listTeacherWallets,
   updateInvoicePayment,
@@ -20,6 +22,7 @@ import {
   createPaymentSchema,
   createSalaryPayoutSchema,
   financeIdParamsSchema,
+  listFinanceTransactionsQuerySchema,
   listInvoicesQuerySchema,
   updatePaymentSchema,
   updateTeacherRateSchema,
@@ -28,6 +31,13 @@ import {
 const router = Router();
 router.use(authenticate, requireOrganization);
 
+router.get("/dashboard", authorize("admin"), asyncHandler(getFinanceDashboard));
+router.get(
+  "/transactions",
+  authorize("admin"),
+  validate(listFinanceTransactionsQuerySchema, "query"),
+  asyncHandler(listFinanceTransactions),
+);
 router.get(
   "/invoices",
   authorize("admin", "student"),

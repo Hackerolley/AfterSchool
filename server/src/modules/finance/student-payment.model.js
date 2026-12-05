@@ -20,6 +20,7 @@ const studentPaymentSchema = new mongoose.Schema(
 );
 
 studentPaymentSchema.index({ organization: 1, invoice: 1, paidOn: -1 });
+studentPaymentSchema.index({ organization: 1, createdAt: -1, _id: -1 });
 
 export const StudentPayment = mongoose.model("StudentPayment", studentPaymentSchema);
 export { paymentMethodValues };
