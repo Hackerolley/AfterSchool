@@ -44,7 +44,8 @@ import {
 import { privateDocumentUrl, privateVideoUrl } from "../src/modules/assignments/cloudinary.service.js";
 import { createProgressReportPdf } from "../src/modules/classes/progress-report.pdf.js";
 import { createLibraryItemSchema } from "../src/modules/library/library.validator.js";
-import { updateProgressSchema } from "../src/modules/quran/quran.validator.js";
+import { listVersesQuerySchema, updateProgressSchema } from "../src/modules/quran/quran.validator.js";
+import { listChapters, listRecitations, listVerses } from "../src/modules/quran/quran.controller.js";
 import { requireQuranAccess, schoolHasQuranAccess } from "../src/modules/quran/quran.access.js";
 import {
   chatTypingSchema,
@@ -53,7 +54,7 @@ import {
   sendMessageSchema,
 } from "../src/modules/chat/chat.validator.js";
 import { isChatRolePair } from "../src/modules/chat/chat.service.js";
-import { clearQuranTokenCache, fetchQuranContent } from "../src/modules/quran/quran.service.js";
+import { clearAlQuranCache, fetchAlQuranContent } from "../src/modules/quran/quran.service.js";
 import { isSupportedImage } from "../src/modules/settings/settings.upload.js";
 import { formatMemberId } from "../src/modules/users/user-id.js";
 import {
@@ -247,6 +248,15 @@ test("Quran access follows school curriculum and preserves existing schools", ()
 });
 
 test("Quran progress actions validate goals and canonical verse keys", () => {
+  assert.equal(listVersesQuerySchema.safeParse({}).success, true);
+  assert.equal(listVersesQuerySchema.safeParse({
+    page: "2",
+    recitation: "ar.alafasy",
+    translation: "en.sahih",
+  }).success, true);
+  assert.equal(listVersesQuerySchema.safeParse({
+    recitation: "../invalid",
+  }).success, false);
   assert.equal(updateProgressSchema.safeParse({ action: "goal", dailyGoal: 5 }).success, true);
   assert.equal(updateProgressSchema.safeParse({ action: "goal", dailyGoal: 0 }).success, false);
   assert.equal(updateProgressSchema.safeParse({ action: "bookmark", verseKey: "2:255" }).success, true);
@@ -254,70 +264,142 @@ test("Quran progress actions validate goals and canonical verse keys", () => {
   assert.equal(updateProgressSchema.safeParse({ action: "memorize", verseKey: "2:0" }).success, false);
 });
 
-test("Quran content requests fail explicitly until server credentials are configured", async () => {
-  await assert.rejects(
-    fetchQuranContent({ QURAN_CLIENT_ID: "", QURAN_CLIENT_SECRET: "" }, "/chapters"),
-    (error) => error.status === 503 && /not configured/.test(error.message),
-  );
-});
-
-test("Quran content client obtains and uses a server-side client-credentials token", async () => {
+test("AlQuran Cloud requests need no credentials and cache successful content", async () => {
   const originalFetch = global.fetch;
-  const calls = [];
-  clearQuranTokenCache();
-  global.fetch = async (url, options) => {
-    calls.push({ url: String(url), options });
-    const isTokenRequest = String(url).endsWith("/oauth2/token");
-    return new Response(JSON.stringify(isTokenRequest
-      ? { access_token: "test-access-token", expires_in: 3600 }
-      : { chapters: [] }), {
+ let callCount = 0;
+ clearAlQuranCache();
+ global.fetch = async (url, options) => {
+   callCount += 1;
+   assert.equal(String(url), "https://api.alquran.cloud/v1/surah");
+   assert.equal(options.headers.Accept, "application/json");
+   assert.equal(options.headers.Authorization, undefined);
+   return new Response(JSON.stringify({
+     code: 200,
+     status: "OK",
+     data: [{ number: 1 }],
+   }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
   };
   try {
-    const result = await fetchQuranContent({
-      QURAN_CLIENT_ID: "test-client",
-      QURAN_CLIENT_SECRET: "test-secret",
-      QURAN_API_ENV: "prelive",
-    }, "/chapters", new URLSearchParams({ language: "en" }));
-    assert.deepEqual(result, { chapters: [] });
-    assert.match(calls[0].url, /^https:\/\/prelive-oauth2\.quran\.foundation\/oauth2\/token$/);
-    assert.match(calls[0].options.headers.Authorization, /^Basic /);
-    assert.match(String(calls[0].options.body), /grant_type=client_credentials/);
-    assert.match(String(calls[0].options.body), /scope=content/);
-    assert.match(calls[1].url, /^https:\/\/apis-prelive\.quran\.foundation\/content\/api\/v4\/chapters\?language=en$/);
-    assert.equal(calls[1].options.headers["x-auth-token"], "test-access-token");
-    assert.equal(calls[1].options.headers["x-client-id"], "test-client");
+   assert.deepEqual(await fetchAlQuranContent("/surah"), [{ number: 1 }]);
+   assert.deepEqual(await fetchAlQuranContent("/surah"), [{ number: 1 }]);
+   assert.equal(callCount, 1);
   } finally {
     global.fetch = originalFetch;
-    clearQuranTokenCache();
+   clearAlQuranCache();
   }
 });
 
-test("Quran invalid client credentials return an actionable configuration error", async () => {
+test("Quran catalogs and verses are adapted from AlQuran Cloud editions", async () => {
   const originalFetch = global.fetch;
-  clearQuranTokenCache();
-  global.fetch = async () => new Response(JSON.stringify({
-    error: "invalid_client",
-    error_description: "Client authentication failed",
-  }), {
-    status: 401,
-    headers: { "Content-Type": "application/json" },
-  });
+ clearAlQuranCache();
+ global.fetch = async (url) => {
+   const requestUrl = String(url);
+   let data;
+   if (requestUrl.endsWith("/surah")) {
+     data = [{
+       number: 1,
+       name: "الفاتحة",
+       englishName: "Al-Faatiha",
+       numberOfAyahs: 2,
+     }];
+   } else if (requestUrl.endsWith("/edition?format=audio&type=versebyverse")) {
+     data = [{
+       identifier: "ar.alafasy",
+       englishName: "Alafasy",
+       name: "مشاري العفاسي",
+       format: "audio",
+       type: "versebyverse",
+     }];
+   } else {
+     data = [
+       {
+         numberOfAyahs: 2,
+         edition: { identifier: "quran-uthmani" },
+         ayahs: [
+           { number: 1, numberInSurah: 1, text: "\uFEFFبِسْمِ اللَّهِ" },
+           { number: 2, numberInSurah: 2, text: "الْحَمْدُ لِلَّهِ" },
+         ],
+       },
+       {
+         edition: { identifier: "en.sahih" },
+         ayahs: [
+           { text: "In the name of Allah." },
+           { text: "All praise is due to Allah." },
+         ],
+       },
+       {
+         edition: { identifier: "ar.alafasy" },
+         ayahs: [
+           { audio: "https://cdn.example/1.mp3" },
+           { audio: "https://cdn.example/2.mp3" },
+         ],
+       },
+     ];
+   }
+   return new Response(JSON.stringify({ code: 200, status: "OK", data }), {
+     status: 200,
+     headers: { "Content-Type": "application/json" },
+   });
+ };
+
+ const response = { json(payload) { this.body = payload; } };
   try {
-    await assert.rejects(
-      fetchQuranContent({
-        QURAN_CLIENT_ID: "invalid-client",
-        QURAN_CLIENT_SECRET: "invalid-secret",
-        QURAN_API_ENV: "production",
-      }, "/chapters"),
-      (error) => error.status === 502 && /credentials/.test(error.message) && /environment/.test(error.message),
-    );
+   await listChapters({ app: { locals: {} } }, response);
+   assert.deepEqual(response.body.data[0], {
+     id: 1,
+     name_simple: "Al-Faatiha",
+     name_arabic: "الفاتحة",
+     verses_count: 2,
+   });
+
+   await listRecitations({ app: { locals: {} } }, response);
+   assert.equal(response.body.data[0].id, "ar.alafasy");
+   assert.equal(response.body.data[0].reciter_name, "Alafasy");
+
+   await listVerses({
+     app: { locals: {} },
+     params: { chapterId: "1" },
+     validatedQuery: { page: 1, recitation: "ar.alafasy", translation: "en.sahih" },
+   }, response);
+   assert.deepEqual(response.body.data.verses[0], {
+     id: 1,
+     verse_key: "1:1",
+     verse_number: 1,
+     text_uthmani: "بِسْمِ اللَّهِ",
+     text_uthmani_simple: "بِسْمِ اللَّهِ",
+     translations: [{ text: "In the name of Allah." }],
+     audio: { url: "https://cdn.example/1.mp3" },
+   });
+   assert.deepEqual(response.body.data.pagination, { current_page: 1, total_pages: 1 });
   } finally {
     global.fetch = originalFetch;
-    clearQuranTokenCache();
+   clearAlQuranCache();
   }
+});
+
+test("AlQuran Cloud rate limits return a retryable service error", async () => {
+ const originalFetch = global.fetch;
+ clearAlQuranCache();
+ global.fetch = async () => new Response(JSON.stringify({
+   code: 429,
+   status: "Too Many Requests",
+   data: null,
+ }), {
+   status: 429,
+   headers: { "Content-Type": "application/json" },
+ });
+ try {
+   await assert.rejects(
+     fetchAlQuranContent("/surah"),
+     (error) => error.status === 503 && /busy/.test(error.message),
+   );
+ } finally {
+   global.fetch = originalFetch;
+   clearAlQuranCache();
+ }
 });
 
 test("assignment routes require a signed-in school member", async () => {

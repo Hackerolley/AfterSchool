@@ -45,7 +45,7 @@ export default function QuranPage({ organizationId, studentName }) {
   const [chapters, setChapters] = useState([]);
   const [recitations, setRecitations] = useState([]);
   const [chapterId, setChapterId] = useState(1);
-  const [recitationId, setRecitationId] = useState(7);
+  const [recitationId, setRecitationId] = useState("ar.alafasy");
   const [page, setPage] = useState(1);
   const [verses, setVerses] = useState([]);
   const [totalPages, setTotalPages] = useState(1);
@@ -89,7 +89,7 @@ export default function QuranPage({ organizationId, studentName }) {
       }
       if (results[1].status === "fulfilled") {
         setRecitations(results[1].value.data);
-        const defaultReciter = results[1].value.data.find((recitation) => /mishari.*afasy/i.test(recitation.reciter_name));
+        const defaultReciter = results[1].value.data.find((recitation) => recitation.id === "ar.alafasy");
         if (defaultReciter) setRecitationId(defaultReciter.id);
       } else {
         catalogErrors.push(results[1].reason.message);
@@ -111,7 +111,7 @@ export default function QuranPage({ organizationId, studentName }) {
     let active = true;
     setLoadingVerses(true);
     setError("");
-    quranGet(`/chapters/${chapterId}/verses?page=${page}&recitation=${recitationId}&translation=131`, organizationId)
+    quranGet(`/chapters/${chapterId}/verses?page=${page}&recitation=${encodeURIComponent(recitationId)}&translation=en.sahih`, organizationId)
       .then(({ data }) => {
         if (!active) return;
         setVerses(data.verses || []);
@@ -225,7 +225,7 @@ export default function QuranPage({ organizationId, studentName }) {
           <section className="quran-panel quran-reader" id="quran-reader">
             <div className="quran-panel-heading">
               <div><p className="eyebrow">YOUR READING SPACE</p><h2>Quran Reader</h2></div>
-              <span className="quran-source">Powered by Quran.com</span>
+              <span className="quran-source">Powered by AlQuran Cloud</span>
             </div>
             <div className="quran-reader-tools">
               <label className="quran-select"><span>Surah</span><select value={chapterId} onChange={(event) => { setChapterId(Number(event.target.value)); setPage(1); }} disabled={loadingCatalog}><option value="" disabled>Select surah</option>{chapters.map((chapter) => <option value={chapter.id} key={chapter.id}>{chapter.name_simple} ({chapter.id})</option>)}</select><ChevronDown size={15} /></label>
@@ -278,7 +278,7 @@ export default function QuranPage({ organizationId, studentName }) {
             <div className="quran-panel-heading"><div><p className="eyebrow">MAKE IT YOURS</p><h2>Listen to a reciter</h2></div><Headphones size={19} /></div>
             <div className="quran-reciter-picker">
               <label htmlFor="quran-reciter">Choose a reciter</label>
-              <select id="quran-reciter" value={recitationId} onChange={(event) => setRecitationId(Number(event.target.value))} disabled={!recitations.length}>
+              <select id="quran-reciter" value={recitationId} onChange={(event) => setRecitationId(event.target.value)} disabled={!recitations.length}>
                 {recitations.map((recitation) => <option value={recitation.id} key={recitation.id}>{recitation.reciter_name}{recitation.style ? ` · ${recitation.style}` : ""}</option>)}
               </select>
             </div>

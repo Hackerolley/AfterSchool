@@ -1,6 +1,6 @@
 import { HttpError } from "../../utils/http-error.js";
 import { QuranProgress } from "./quran.model.js";
-import { fetchQuranContent } from "./quran.service.js";
+import { fetchAlQuranContent } from "./quran.service.js";
 
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
@@ -15,19 +15,32 @@ async function getProgress(req) {
 }
 
 export async function listChapters(req, res) {
-  const query = new URLSearchParams({ language: "en" });
-  const data = await fetchQuranContent(req.app.locals.config, "/chapters", query);
-  if (!Array.isArray(data.chapters)) throw new HttpError(502, "Quran.com returned an invalid chapter catalog.");
-  res.json({ success: true, data: data.chapters });
+  const data = await fetchAlQuranContent("/surah");
+  if (!Array.isArray(data)) throw new HttpError(502, "AlQuran Cloud returned an invalid chapter catalog.");
+  res.json({
+    success: true,
+    data: data.map((chapter) => ({
+      id: chapter.number,
+      name_simple: chapter.englishName,
+      name_arabic: chapter.name,
+      verses_count: chapter.numberOfAyahs,
+    })),
+  });
 }
 
 export async function listRecitations(req, res) {
-  const data = await fetchQuranContent(
-    req.app.locals.config,
-    "/resources/recitations",
-  );
-  if (!Array.isArray(data.recitations)) throw new HttpError(502, "Quran.com returned an invalid recitation catalog.");
-  res.json({ success: true, data: data.recitations });
+  const data = await fetchAlQuranContent("/edition?format=audio&type=versebyverse");
+  if (!Array.isArray(data)) throw new HttpError(502, "AlQuran Cloud returned an invalid recitation catalog.");
+  res.json({
+    success: true,
+    data: data
+      .filter((recitation) => recitation.format === "audio" && recitation.type === "versebyverse")
+      .map((recitation) => ({
+        id: recitation.identifier,
+        reciter_name: recitation.englishName || recitation.name,
+        translated_name: { name: recitation.name },
+      })),
+  });
 }
 
 export async function listVerses(req, res) {
@@ -37,21 +50,47 @@ export async function listVerses(req, res) {
   }
 
   const { page, recitation, translation } = req.validatedQuery;
-  const query = new URLSearchParams({
-    language: "en",
-    words: "false",
-    translations: String(translation),
-    audio: String(recitation),
-    per_page: "50",
-    page: String(page),
-  });
-  const data = await fetchQuranContent(
-    req.app.locals.config,
-    `/verses/by_chapter/${chapterId}`,
-    query,
+  const editions = await fetchAlQuranContent(
+    `/surah/${chapterId}/editions/quran-uthmani,${translation},${recitation}`,
   );
-  if (!Array.isArray(data.verses)) throw new HttpError(502, "Quran.com returned invalid verse data.");
-  res.json({ success: true, data });
+  if (!Array.isArray(editions)) throw new HttpError(502, "AlQuran Cloud returned invalid verse data.");
+  const arabic = editions.find((edition) => edition.edition?.identifier === "quran-uthmani");
+  const translated = editions.find((edition) => edition.edition?.identifier === translation);
+  const recited = editions.find((edition) => edition.edition?.identifier === recitation);
+  if (
+    !Array.isArray(arabic?.ayahs)
+    || !Array.isArray(translated?.ayahs)
+    || !Array.isArray(recited?.ayahs)
+    || !Number.isInteger(arabic.numberOfAyahs)
+  ) {
+    throw new HttpError(502, "AlQuran Cloud returned invalid verse data.");
+  }
+
+  const start = (page - 1) * 50;
+  const totalPages = Math.ceil(arabic.numberOfAyahs / 50);
+  const verses = arabic.ayahs.slice(start, start + 50).map((ayah, index) => {
+    const verseIndex = start + index;
+    const translatedAyah = translated.ayahs[verseIndex];
+    if (typeof ayah.text !== "string" || typeof translatedAyah?.text !== "string") {
+      throw new HttpError(502, "AlQuran Cloud returned invalid verse data.");
+    }
+    return {
+      id: ayah.number,
+      verse_key: `${chapterId}:${ayah.numberInSurah}`,
+      verse_number: ayah.numberInSurah,
+      text_uthmani: ayah.text.replace(/^\uFEFF/, ""),
+      text_uthmani_simple: ayah.text.replace(/^\uFEFF/, ""),
+      translations: [{ text: translatedAyah.text }],
+      audio: { url: recited.ayahs[verseIndex]?.audio || "" },
+    };
+  });
+  res.json({
+    success: true,
+    data: {
+      verses,
+      pagination: { current_page: page, total_pages: totalPages },
+    },
+  });
 }
 
 export async function getStudentProgress(req, res) {

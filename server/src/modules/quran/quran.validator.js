@@ -9,8 +9,8 @@ const verseKeySchema = z.string()
 
 export const listVersesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(20).default(1),
-  recitation: z.coerce.number().int().positive().default(7),
-  translation: z.coerce.number().int().positive().default(131),
+  recitation: z.string().min(1).max(64).regex(/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/i).default("ar.alafasy"),
+  translation: z.string().min(1).max(64).regex(/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/i).default("en.sahih"),
 });
 
 export const updateProgressSchema = z.discriminatedUnion("action", [
