@@ -1498,3 +1498,7 @@ html[data-theme="dark"] .finance-table th { color: #b9dcff; background: #14365a;
   .platform-layout .mobile-overlay { left: min(300px, 82vw); }
   .dashboard-layout:not(.platform-layout) .sidebar .nav-label { margin-top: 48px; }
 }
+
+@media (max-width: 650px) {
+  .dashboard-content:not(.dashboard-content-chat) > .page-header-hero { margin-top: -22px; }
+}
