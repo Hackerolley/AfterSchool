@@ -1500,7 +1500,9 @@ html[data-theme="dark"] .finance-table th { color: #b9dcff; background: #14365a;
 }
 
 @media (max-width: 650px) {
-  .dashboard-content:not(.dashboard-content-chat) > .welcome-row-overview { margin-top: -22px; }
+  .dashboard-content:not(.dashboard-content-chat) > .welcome-row-overview,
+  .dashboard-content:not(.dashboard-content-chat) > .page-header-hero,
+  .dashboard-content:not(.dashboard-content-chat) > .quran-page { margin-top: -22px; }
   .dashboard-content-chat { padding-top: 0; }
   .dashboard-content-chat .chat-page-heading.page-header-hero { margin-top: 0; }
 }
