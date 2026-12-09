@@ -158,6 +158,7 @@ export default function QuranPage({ organizationId, studentName }) {
       setChapterId((value) => value + 1);
       setPage(1);
     } else if (direction < 0 && page > 1) {
+      pendingVerseKey.current = `${chapterId}:${selectedVerse.verse_number - 1}`;
       setPage((value) => value - 1);
     } else if (direction < 0 && chapterId > 1) {
       const previousChapter = chapters.find((chapter) => chapter.id === chapterId - 1);
@@ -183,7 +184,8 @@ export default function QuranPage({ organizationId, studentName }) {
 
   function openSection(section) {
     setActiveSection(section);
-    document.getElementById(`quran-${section}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const targetId = section === "audio" ? "quran-audio-library" : `quran-${section}`;
+    document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   const totalRead = progress.readVerses.length;
